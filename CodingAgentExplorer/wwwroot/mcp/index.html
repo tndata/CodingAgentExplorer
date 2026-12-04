@@ -102,6 +102,7 @@
         }
         .status-text.active { color: var(--green); }
         .status-text.inactive { color: var(--orange); }
+        .status-text.error { color: var(--red); }
 
 
         /* Table */
@@ -477,7 +478,7 @@
             const sel = r.id === selectedId ? ' selected' : '';
             return `<tr class="${sel}" onclick="selectRow('${r.id}')">
                 <td class="time">${time}</td>
-                <td><span class="method-badge ${methodClass}">${r.method}</span></td>
+                <td><span class="method-badge ${methodClass}">${esc(r.method)}</span></td>
                 <td class="path-cell" title="${esc(r.path)}">${esc(r.path)}</td>
                 <td class="rpc-method">${esc(rpcMethod)}</td>
                 <td>${status}</td>
@@ -613,16 +614,22 @@
     }
 
     function esc(s) {
-        return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+        return String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
     }
 
     async function setDestination() {
         const url = document.getElementById('destUrl').value.trim();
-        await fetch('/api/mcp-destination', {
+        const response = await fetch('/api/mcp-destination', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: url || null })
         });
+        if (!response.ok) {
+            const body = await response.json().catch(() => ({}));
+            const status = document.getElementById('statusText');
+            status.textContent = 'Not changed: ' + (body.error || body.detail || 'HTTP ' + response.status);
+            status.className = 'status-text error';
+        }
     }
 
     async function clearDestination() {

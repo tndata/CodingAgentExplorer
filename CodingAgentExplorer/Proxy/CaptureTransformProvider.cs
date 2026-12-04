@@ -13,6 +13,8 @@ namespace CodingAgentExplorer.Proxy;
 
 public class CaptureTransformProvider : ITransformProvider
 {
+    internal const string CancelledByClient = "Cancelled by client";
+
     public void ValidateRoute(TransformRouteValidationContext context) { }
     public void ValidateCluster(TransformClusterValidationContext context) { }
 
@@ -35,8 +37,10 @@ public class CaptureTransformProvider : ITransformProvider
     {
         var request = httpContext.Request;
 
-        // Enable buffering so we can read the body
-        request.EnableBuffering();
+        // Enable buffering so we can read the body. Keep the buffer in memory: by default ASP.NET Core
+        // moves bodies over 30 KB to a temporary file, and prompts should not touch the disk.
+        // Kestrel's request size limit (30 MB by default) still applies.
+        request.EnableBuffering(bufferThreshold: int.MaxValue);
 
         string? body = null;
         if (request.ContentLength > 0 || request.Headers.ContentType.Count > 0)
@@ -79,21 +83,29 @@ public class CaptureTransformProvider : ITransformProvider
         httpContext.Items["Stopwatch"] = Stopwatch.StartNew();
     }
 
+    internal const string Redacted = "[REDACTED]";
+
+    // Headers that carry credentials. Only the captured copy shown in the dashboard is redacted;
+    // the request and the response that pass through the proxy are not changed.
+    private static readonly HashSet<string> RedactedHeaders = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "x-api-key", "Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie"
+    };
+
+    internal static bool IsRedactedHeader(string name) => RedactedHeaders.Contains(name);
+
     internal static void CopyHeadersWithRedaction(
         IHeaderDictionary source, Dictionary<string, string> target)
     {
         foreach (var header in source)
-        {
-            if (header.Key.Equals("x-api-key", StringComparison.OrdinalIgnoreCase)
-                || header.Key.Equals("Authorization", StringComparison.OrdinalIgnoreCase))
-            {
-                target[header.Key] = "[REDACTED]";
-            }
-            else
-            {
-                target[header.Key] = header.Value.ToString();
-            }
-        }
+            target[header.Key] = IsRedactedHeader(header.Key) ? Redacted : header.Value.ToString();
+    }
+
+    internal static void CopyHeadersWithRedaction(
+        IEnumerable<KeyValuePair<string, IEnumerable<string>>> source, Dictionary<string, string> target)
+    {
+        foreach (var header in source)
+            target[header.Key] = IsRedactedHeader(header.Key) ? Redacted : string.Join(", ", header.Value);
     }
 
     private static async ValueTask CaptureResponseAsync(ResponseTransformContext responseContext)
@@ -120,10 +132,8 @@ public class CaptureTransformProvider : ITransformProvider
 
         proxiedRequest.StatusCode = (int)proxyResponse.StatusCode;
 
-        foreach (var header in proxyResponse.Headers)
-            proxiedRequest.ResponseHeaders[header.Key] = string.Join(", ", header.Value);
-        foreach (var header in proxyResponse.Content.Headers)
-            proxiedRequest.ResponseHeaders[header.Key] = string.Join(", ", header.Value);
+        CopyHeadersWithRedaction(proxyResponse.Headers, proxiedRequest.ResponseHeaders);
+        CopyHeadersWithRedaction(proxyResponse.Content.Headers, proxiedRequest.ResponseHeaders);
 
         var contentType = proxyResponse.Content.Headers.ContentType?.MediaType ?? "";
         var isEventStream = contentType.Contains("text/event-stream");
@@ -205,6 +215,12 @@ public class CaptureTransformProvider : ITransformProvider
                     ref currentEventType, ref firstTokenSeen);
             }
         }
+        catch (Exception) when (httpContext.RequestAborted.IsCancellationRequested)
+        {
+            // The client went away mid-stream (for example Esc in Claude Code). Not a stream fault.
+            logger.LogInformation("SSE stream for {Path} cancelled by the client", proxiedRequest.Path);
+            proxiedRequest.Error = CancelledByClient;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "SSE stream error for {Path}", proxiedRequest.Path);
@@ -245,20 +261,18 @@ public class CaptureTransformProvider : ITransformProvider
         }
     }
 
-    // Parses one SSE line: "event: " sets the event type, "data: " records an event,
+    // Parses one SSE line: "event:" sets the event type, "data:" records an event,
     // and a blank line ends the event.
-    private static void ProcessSseLine(
+    internal static void ProcessSseLine(
         string line, ProxiedRequest proxiedRequest, Stopwatch stopwatch, bool isMcp,
         ref string? currentEventType, ref bool firstTokenSeen)
     {
-        if (line.StartsWith("event: "))
+        if (TryReadSseField(line, "event", out var eventType))
         {
-            currentEventType = line["event: ".Length..];
+            currentEventType = eventType;
         }
-        else if (line.StartsWith("data: "))
+        else if (TryReadSseField(line, "data", out var data))
         {
-            var data = line["data: ".Length..];
-
             proxiedRequest.SseEvents.Add(new SseEvent
             {
                 EventType = currentEventType,
@@ -275,9 +289,26 @@ public class CaptureTransformProvider : ITransformProvider
         }
     }
 
-    private static bool IsHopByHopHeader(string headerName)
+    // Reads an SSE field line such as "data: {...}". The SSE spec allows "data:{...}" too:
+    // the value starts after the colon, and one space after it, if present, is removed.
+    internal static bool TryReadSseField(string line, string field, out string value)
+    {
+        value = "";
+        if (line.Length <= field.Length
+            || line[field.Length] != ':'
+            || !line.StartsWith(field, StringComparison.Ordinal))
+            return false;
+
+        value = line[(field.Length + 1)..];
+        if (value.StartsWith(' '))
+            value = value[1..];
+        return true;
+    }
+
+    internal static bool IsHopByHopHeader(string headerName)
     {
         return headerName.Equals("Connection", StringComparison.OrdinalIgnoreCase)
+            || headerName.Equals("Proxy-Connection", StringComparison.OrdinalIgnoreCase)
             || headerName.Equals("Keep-Alive", StringComparison.OrdinalIgnoreCase)
             || headerName.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase)
             || headerName.Equals("Proxy-Authorization", StringComparison.OrdinalIgnoreCase)

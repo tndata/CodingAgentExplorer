@@ -19,14 +19,18 @@ foreach (var key in new[] { "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_REMOTE",
     if (val is not null) envVars[key] = val;
 }
 
-// 4. Build payload matching HookEvent DTO (camelCase, matches ASP.NET Core defaults)
+// 4. Build payload matching HookEvent DTO (camelCase, matches ASP.NET Core defaults).
+//    The envelope fields are read safely: a field that is missing or not a string becomes null,
+//    and a payload that is not a JSON object gives an empty envelope. Nothing here may throw,
+//    because a crash would make the hook fail in Claude Code.
+var envelope = root as JsonObject;
 var payload = new
 {
-    hookEventName        = root?["hook_event_name"]?.GetValue<string>() ?? "",
-    sessionId            = root?["session_id"]?.GetValue<string>(),
-    cwd                  = root?["cwd"]?.GetValue<string>(),
-    permissionMode       = root?["permission_mode"]?.GetValue<string>(),
-    transcriptPath       = root?["transcript_path"]?.GetValue<string>(),
+    hookEventName        = ReadString(envelope, "hook_event_name") ?? "",
+    sessionId            = ReadString(envelope, "session_id"),
+    cwd                  = ReadString(envelope, "cwd"),
+    permissionMode       = ReadString(envelope, "permission_mode"),
+    transcriptPath       = ReadString(envelope, "transcript_path"),
     hookInput            = root,          // full original payload
     environmentVariables = envVars,
 };
@@ -60,3 +64,17 @@ if (!string.IsNullOrEmpty(stdout)) await Console.Out.WriteLineAsync(stdout);
 if (!string.IsNullOrEmpty(stderr)) await Console.Error.WriteLineAsync(stderr);
 
 Environment.Exit(exitCode);   // Exit code matters for blocking hooks
+
+// Returns the field as a string, or null when it is missing or not a JSON string (never throws).
+// (The indexer can throw on a payload with duplicate property names, hence the catch.)
+static string? ReadString(JsonObject? obj, string name)
+{
+    try
+    {
+        return obj?[name] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+    }
+    catch (Exception)
+    {
+        return null;
+    }
+}

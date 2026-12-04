@@ -422,11 +422,11 @@ Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` repl
 
 Coding Agent Explorer is a proxy, so it sees everything Claude Code sends and receives: your prompts, file contents, tool output, the model's replies and the request headers.
 
-- API keys (`x-api-key` and `Authorization` headers) are automatically redacted from stored request data
+- API keys and other credentials in headers (`x-api-key`, `Authorization`, `Proxy-Authorization`, `Cookie` and `Set-Cookie`) are automatically redacted from the captured data
 - The proxy only listens on `localhost` - it is not exposed to the network
 - The settings endpoints (API upstream and MCP destination) decide where your credentials go, so they only accept requests with a `localhost` Host header and, from a browser, only from the dashboard itself. This blocks other web pages, including DNS rebinding tricks, from changing them
 - Request data is stored in memory only (max 1000 requests, no persistence)
-- Only the `x-api-key` and `Authorization` request headers are redacted. Request and response bodies, and any other headers (for example a custom token header for an MCP server), are kept as they are.
+- Only those five headers are redacted, and only in the copy the dashboard shows; the traffic itself passes through unchanged. Request and response bodies, URLs with their query strings, and any other headers (for example a custom token header for an MCP server) are kept as they are.
 - The app writes no captured data to disk and sends no telemetry. Traffic goes only to the upstream you configure, and to the dashboard on localhost.
 
 **Why there are no prebuilt downloads.** This is on purpose. A tool that sits between you and the API and sees your keys and prompts is one you should build from source yourself, and read the code first if you want to.

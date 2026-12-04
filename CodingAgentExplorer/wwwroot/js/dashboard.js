@@ -63,7 +63,7 @@ function renderTable() {
         tr.innerHTML = `
             <td>${formatTime(req.timestamp)}</td>
             <td>${esc(req.method)}</td>
-            <td title="${esc(req.path)}">${truncate(req.path, 40)}</td>
+            <td title="${esc(req.path)}">${esc(truncate(req.path, 40))}</td>
             <td>${esc(req.model || "-")}</td>
             <td>${req.isStreaming
                 ? '<span class="badge badge-stream">SSE</span>'
@@ -339,9 +339,13 @@ function truncate(str, len) {
     return str.length > len ? str.substring(0, len) + "..." : str;
 }
 
+// Escapes text for HTML content and for quoted attribute values.
 function esc(str) {
     if (str == null) return "";
-    const div = document.createElement("div");
-    div.textContent = String(str);
-    return div.innerHTML;
+    return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
 }

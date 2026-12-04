@@ -58,7 +58,7 @@ Register the proxy as an MCP server in Claude Code:
 claude mcp add --transport http mcp_proxy http://localhost:9999
 ```
 
-The destination URL is stored in `McpProxyConfig` (singleton) and triggers a YARP config reload via `IChangeToken` when updated. SSE keep-alive GET requests to `/` with no body are silently dropped and not stored.
+The destination URL is checked like the API upstream (`ApiUpstreamConfig.TryNormalize`: http or https, no user name or password, no query or fragment; the endpoint returns 400 otherwise), stored in `McpProxyConfig` (singleton) and triggers a YARP config reload via `IChangeToken` when updated. SSE keep-alive GET requests to `/` with no body are silently dropped and not stored.
 
 ## Project Structure
 

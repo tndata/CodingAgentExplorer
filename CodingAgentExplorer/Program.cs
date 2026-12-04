@@ -118,7 +118,9 @@ app.MapPost("/api/mcp-destination", async (
     IHubContext<DashboardHub> hub) =>
 {
     var body = await ctx.Request.ReadFromJsonAsync<McpDestinationRequest>();
-    mcpConfig.SetDestination(body?.Url);
+    if (!mcpConfig.TrySetDestination(body?.Url, out var error))
+        return Results.BadRequest(new { error });
+
     mcpStore.Clear();
     await hub.Clients.All.SendAsync("McpConfigChanged", new { destinationUrl = mcpConfig.DestinationUrl });
     await hub.Clients.All.SendAsync("McpCleared");

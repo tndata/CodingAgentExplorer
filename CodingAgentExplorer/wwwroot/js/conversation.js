@@ -1091,7 +1091,7 @@ function buildHookEventElement(evt) {
     const header = document.createElement("div");
     header.className = "hook-event-header expanded";
     header.innerHTML = `
-        <span class="hook-badge hook-badge-${esc((evt.hookEventName || "").toLowerCase())}">${esc(evt.hookEventName)}</span>
+        <span class="hook-badge hook-badge-${hookBadgeSuffix(evt.hookEventName)}">${esc(evt.hookEventName)}</span>
         <span class="hook-meta">${esc(formatTime(evt.timestamp))}${context ? " | " + esc(context.label) + ": " + esc(context.value) : ""}</span>
     `;
 
@@ -1221,9 +1221,18 @@ function statusCls(code) {
     return "status-err";
 }
 
+// Escapes text for HTML content and for quoted attribute values.
 function esc(str) {
     if (str == null) return "";
-    const div = document.createElement("div");
-    div.textContent = String(str);
-    return div.innerHTML;
+    return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+}
+
+// The CSS class suffix for a hook badge: letters only, so a posted event name can never add attributes.
+function hookBadgeSuffix(name) {
+    return String(name || "").toLowerCase().replaceAll(/[^a-z]/g, "");
 }

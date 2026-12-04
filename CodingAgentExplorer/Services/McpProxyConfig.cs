@@ -12,15 +12,28 @@ public class McpProxyConfig
 
     public IChangeToken GetChangeToken() => new CancellationChangeToken(_cts.Token);
 
-    public void SetDestination(string? url)
+    /// <summary>
+    /// Sets or clears (null or empty) the MCP destination. The URL gets the same check as the API upstream:
+    /// absolute http or https, no user name or password, no query or fragment (the proxy forwards only
+    /// scheme, host and path, so anything else would be dropped without a word). Returns false with an error
+    /// message when the URL is not valid; the destination is then left unchanged.
+    /// </summary>
+    public bool TrySetDestination(string? url, out string? error)
     {
+        string? normalized = null;
+        if (!string.IsNullOrWhiteSpace(url) && !ApiUpstreamConfig.TryNormalize(url, out normalized, out error))
+            return false;
+
         lock (_lock)
         {
-            _destinationUrl = string.IsNullOrWhiteSpace(url) ? null : url.Trim();
+            _destinationUrl = normalized;
             var old = _cts;
             _cts = new CancellationTokenSource();
             old.Cancel(); // signals YARP to call GetConfig() again
         }
+
+        error = null;
+        return true;
     }
 
     // Split e.g. "https://gitmcp.io/tndata/CloudDebugger"
