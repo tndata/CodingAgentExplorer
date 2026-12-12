@@ -494,6 +494,51 @@ main {
 }
 .message-response .role-label { color: var(--green); }
 
+/* Collapsible header on user and system bubbles */
+.message .role-toggle {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    line-height: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.message .role-toggle:not(.expanded) {
+    margin-bottom: 0;
+}
+
+.message .role-toggle:hover {
+    filter: brightness(1.2);
+}
+
+.message .role-toggle:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.message .role-toggle .arrow {
+    font-size: 10px;
+    margin-right: 6px;
+    transition: transform 0.2s;
+}
+
+.message .role-toggle.expanded .arrow {
+    transform: rotate(90deg);
+}
+
+.message .role-size {
+    margin-left: 8px;
+    font-weight: 400;
+    text-transform: none;
+    color: var(--text-secondary);
+}
+
 /* Content blocks */
 .content-text {
     white-space: pre-wrap;

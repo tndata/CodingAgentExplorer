@@ -203,9 +203,29 @@ function appendMessageBubbles(messagesDiv, messages) {
     if (historyMessages.length > 0) {
         messagesDiv.appendChild(buildHistorySection(historyMessages));
     }
-    for (const msg of currentMessages) {
+    for (const msg of orderForDisplay(currentMessages)) {
         messagesDiv.appendChild(buildMessageBubble(msg));
     }
+}
+
+// Display order only: system messages that directly follow a user message are
+// shown above it, so the user's own block comes last. Returns a new array; the
+// request data is not changed.
+function orderForDisplay(messages) {
+    const result = [];
+    let i = 0;
+    while (i < messages.length) {
+        if ((messages[i].role || "user") === "user") {
+            let j = i + 1;
+            while (j < messages.length && messages[j].role === "system") j++;
+            result.push(...messages.slice(i + 1, j), messages[i]);
+            i = j;
+        } else {
+            result.push(messages[i]);
+            i++;
+        }
+    }
+    return result;
 }
 
 // ---------- Meta Bar ----------
@@ -470,7 +490,7 @@ function buildHistorySection(messages) {
         // Lazy render — only build bubbles on first expand
         if (!rendered) {
             rendered = true;
-            for (const msg of messages) {
+            for (const msg of orderForDisplay(messages)) {
                 content.appendChild(buildMessageBubble(msg));
             }
         }
@@ -533,9 +553,19 @@ function buildMessageBubble(msg) {
     const bubble = document.createElement("div");
     bubble.className = `message ${cssClass}`;
 
-    const label = document.createElement("span");
-    label.className = "role-label";
-    label.textContent = labelText;
+    // User and system bubbles can be collapsed; assistant bubbles stay as they are.
+    const collapsible = role !== "assistant";
+
+    const label = document.createElement(collapsible ? "button" : "span");
+    label.className = collapsible ? "role-label role-toggle" : "role-label";
+    if (collapsible) {
+        label.type = "button";
+        const arrow = document.createElement("span");
+        arrow.className = "arrow";
+        arrow.innerHTML = "&#9654;";
+        label.appendChild(arrow);
+    }
+    label.appendChild(document.createTextNode(labelText));
     const helpIcon = document.createElement("span");
     helpIcon.className = "role-help";
     helpIcon.textContent = "(?)";
@@ -543,16 +573,40 @@ function buildMessageBubble(msg) {
     label.appendChild(helpIcon);
     bubble.appendChild(label);
 
+    const body = document.createElement("div");
+    body.className = "message-body";
+
     const content = msg.content;
     if (typeof content === "string") {
         const textEl = document.createElement("div");
         textEl.className = "content-text";
         textEl.textContent = content;
-        bubble.appendChild(textEl);
+        body.appendChild(textEl);
     } else if (Array.isArray(content)) {
         for (const block of content) {
-            bubble.appendChild(renderContentBlock(block));
+            body.appendChild(renderContentBlock(block));
         }
+    }
+    bubble.appendChild(body);
+
+    if (collapsible) {
+        // Size shown in the header while the content is hidden.
+        const size = document.createElement("span");
+        size.className = "role-size";
+        size.textContent = `~${formatCharCount(estimateContentChars(content))}`;
+        label.appendChild(size);
+
+        const setExpanded = (expanded) => {
+            label.classList.toggle("expanded", expanded);
+            label.setAttribute("aria-expanded", String(expanded));
+            body.hidden = !expanded;
+            size.hidden = expanded;
+        };
+        // Default: system closed (often long), user open.
+        setExpanded(role === "user");
+        label.addEventListener("click", () => {
+            setExpanded(!label.classList.contains("expanded"));
+        });
     }
 
     return bubble;
