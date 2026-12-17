@@ -37,7 +37,7 @@ public class RequestStore
     {
         while (_requests.TryDequeue(out _))
         {
-            // Intentionally empty — drain the queue
+            // Intentionally empty: drain the queue
         }
     }
 

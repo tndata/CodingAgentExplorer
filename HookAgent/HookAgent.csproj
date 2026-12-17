@@ -7,5 +7,5 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <AssemblyName>HookAgent</AssemblyName>
   </PropertyGroup>
-  <!-- No NuGet deps — System.Net.Http.Json ships in-box with net10.0 -->
+  <!-- No NuGet deps: System.Net.Http.Json ships in-box with net10.0 -->
 </Project>

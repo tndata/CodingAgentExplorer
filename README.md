@@ -7,7 +7,7 @@ With Coding Agent Explorer, you can:
 - See every API request and response between Claude Code and the Anthropic API in real time
 - Inspect full request/response headers, bodies, and streaming SSE events
 - Track token usage, model selection, and time-to-first-token
-- Follow the conversation as a readable chat-style timeline, and filter it to the main thread or one subagent
+- Follow the conversation as a readable chat-style feed, and filter it to the main thread or one subagent
 - See how a run spreads over agents in the Agent Timeline: the main agent as a spine, each subagent as a branch from its start to its report
 - Capture and inspect MCP tool calls between Claude Code and HTTP-based MCP servers
 - Monitor Claude Code hook events alongside API traffic
@@ -47,7 +47,7 @@ Every API request and response is captured and displayed in a table with full he
 
 ## Conversation View
 
-The Conversation View renders the raw API traffic as a readable chat-style timeline, showing messages, tool calls, responses, and hook events in the order they occurred.
+The Conversation View renders the raw API traffic as a readable chat-style feed, showing messages, tool calls, responses, and hook events in the order they occurred.
 
 The **Agent** dropdown at the top filters the view to one agent. **All** shows everything. **Main thread** shows the main agent's requests, including its prompt suggestion and session title requests. Below that comes one entry per subagent in the order they started, labelled with the subagent type and the description from the `Agent` tool call that started it (for example `#1 Explore: List folder files`), or with the start of the agent id while that call is not in the buffer. Hover over an entry to see the full agent id. A request belongs to a subagent when it carries the `x-claude-code-agent-id` header, so the filter works without `CLAUDE_CODE_GATEWAY_HINT_HEADERS`, in the Claude Code CLI and in Claude Desktop. Hook events and other requests (such as `count_tokens`) are shown only under **All**. The list is built from the captured requests, and **Clear** resets it.
 

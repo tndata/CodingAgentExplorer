@@ -16,52 +16,6 @@ body {
     overflow: hidden;
 }
 
-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 12px 20px;
-    background: var(--bg-secondary);
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-}
-
-header h1 {
-    font-size: 16px;
-    font-weight: 600;
-}
-
-.header-left {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.toolbar {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-}
-
-.toolbar-link {
-    color: var(--accent);
-    text-decoration: none;
-}
-
-.toolbar-link:hover {
-    text-decoration: underline;
-}
-
-.toolbar-active {
-    color: var(--text);
-    font-weight: 600;
-}
-
-.toolbar-sep {
-    color: var(--border);
-}
-
 .clear-btn {
     background: var(--bg-tertiary);
     border: 1px solid var(--border);
@@ -85,10 +39,20 @@ header h1 {
     gap: 8px;
     font-size: 13px;
     color: var(--text-secondary);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.status > *,
+.hook-events-toggle,
+.hook-events-toggle label {
+    white-space: nowrap;
 }
 
 .separator {
     color: var(--border);
+    white-space: nowrap;
 }
 
 /* Agent filter dropdown (All, Main thread, one entry per subagent) */
@@ -107,7 +71,8 @@ header h1 {
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 12px;
-    max-width: 22rem;
+    width: 16rem;
+    max-width: 16rem;
     text-overflow: ellipsis;
     cursor: pointer;
 }

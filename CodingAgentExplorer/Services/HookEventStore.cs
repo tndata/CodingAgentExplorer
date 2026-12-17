@@ -37,7 +37,7 @@ public class HookEventStore
     {
         while (_events.TryDequeue(out _))
         {
-            // Intentionally empty — drain the queue
+            // Intentionally empty: drain the queue
         }
     }
 

@@ -5,23 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Coding Agent Explorer - Request Inspector</title>
     <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/request.css">
     <script src="../js/theme.js"></script>
 </head>
 <body>
     <header>
-        <div class="header-left">
+        <div class="header-row">
             <nav class="toolbar" data-nav=""></nav>
             <script src="../js/nav.js"></script>
-            <h1>Request Inspector</h1>
-        </div>
-        <div class="status">
+            <div class="status">
             <label class="sum-toggle" title="Show a short summary in collapsed nodes: tool names, message roles and the start of each text"><input type="checkbox" id="summaryToggle" checked> Summaries</label>
             <button id="expandAllBtn" class="clear-btn tree-btn" disabled>Expand all</button>
             <button id="collapseAllBtn" class="clear-btn tree-btn" disabled>Collapse all</button>
             <span class="separator">|</span>
             <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+        </div>
+        </div>
+        <div class="header-row header-title-row">
+            <h1>Request Inspector</h1>
         </div>
     </header>
 

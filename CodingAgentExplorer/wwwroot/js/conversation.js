@@ -264,7 +264,7 @@ function buildExchangeElement(req) {
         messagesDiv.appendChild(buildToolsSection(parsed.tools));
     }
 
-    // 3. Messages from request — collapse history, show only last user message
+    // 3. Messages from request: collapse history, show only last user message
     appendMessageBubbles(messagesDiv, parsed.messages);
 
     // 4. API response
@@ -606,7 +606,7 @@ function buildHistorySection(messages) {
         toggle.classList.toggle("expanded");
         content.classList.toggle("open");
 
-        // Lazy render — only build bubbles on first expand
+        // Lazy render: only build bubbles on first expand
         if (!rendered) {
             rendered = true;
             for (const msg of orderForDisplay(messages)) {
@@ -1339,7 +1339,7 @@ function renderHookEventBody(container, evt) {
         container.appendChild(dl);
     }
 
-    // Stdout — rendered as a distinct terminal-style output box
+    // Stdout: rendered as a distinct terminal-style output box
     if (evt.stdout?.trim()) {
         const stdoutWrapper = document.createElement("div");
         stdoutWrapper.className = "hook-stdout";

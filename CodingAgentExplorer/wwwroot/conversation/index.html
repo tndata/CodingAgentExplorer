@@ -5,37 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Coding Agent Explorer - Conversation View</title>
     <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
     <link rel="stylesheet" href="../css/conversation.css">
     <script src="../js/theme.js"></script>
 </head>
 <body>
     <header>
-        <div class="header-left">
+        <div class="header-row">
             <nav class="toolbar" data-nav="conversation"></nav>
             <script src="../js/nav.js"></script>
-            <h1>Conversation View</h1>
+            <div class="status">
+                <button id="clearBtn" class="clear-btn">Clear</button>
+                <span class="separator">|</span>
+                <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+                <span class="separator">|</span>
+                <label class="hook-events-toggle">
+                    <input type="checkbox" id="showHookEvents">
+                    Hook Events <span id="hookCount">(0)</span>
+                </label>
+                <span class="separator">|</span>
+                <label class="hook-events-toggle" title="Show requests that are not message calls, such as GET /v1/models and POST /v1/messages/count_tokens">
+                    <input type="checkbox" id="showOtherRequests">
+                    Other Requests <span id="otherCount">(0)</span>
+                </label>
+            </div>
         </div>
-        <div class="status">
+        <div class="header-row header-title-row">
+            <h1>Conversation View</h1>
             <label class="agent-filter" for="agentFilter">
                 Agent
                 <select id="agentFilter" title="Show the requests of one agent">
                     <option value="all">All</option>
                     <option value="main">Main thread</option>
                 </select>
-            </label>
-            <span class="separator">|</span>
-            <button id="clearBtn" class="clear-btn">Clear</button>
-            <span class="separator">|</span>
-            <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
-            <span class="separator">|</span>
-            <label class="hook-events-toggle">
-                <input type="checkbox" id="showHookEvents">
-                Hook Events <span id="hookCount">(0)</span>
-            </label>
-            <span class="separator">|</span>
-            <label class="hook-events-toggle" title="Show requests that are not message calls, such as GET /v1/models and POST /v1/messages/count_tokens">
-                <input type="checkbox" id="showOtherRequests">
-                Other Requests <span id="otherCount">(0)</span>
             </label>
         </div>
     </header>

@@ -6,6 +6,7 @@
     <title>MCP Observer - Coding Agent Explorer</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
     <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
     <script src="../js/theme.js"></script>
     <style>
         *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -19,22 +20,7 @@
             flex-direction: column;
         }
 
-        /* Header */
-        .header {
-            background: var(--bg-secondary);
-            border-bottom: 1px solid var(--border);
-            padding: 12px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        .header-left { display: flex; flex-direction: column; gap: 2px; }
-        .header-title { font-size: 16px; font-weight: 600; }
-        .toolbar { display: flex; align-items: center; gap: 6px; font-size: 12px; }
-        .toolbar-link { color: var(--accent); text-decoration: none; }
-        .toolbar-link:hover { text-decoration: underline; }
-        .toolbar-active { color: var(--text); font-weight: 600; }
-        .toolbar-sep { color: var(--border); }
+        /* Header: see css/nav.css */
         .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
         .separator { color: var(--border); }
         .clear-btn {
@@ -296,20 +282,22 @@
 </head>
 <body>
 
-<div class="header">
-    <div class="header-left">
+<header>
+    <div class="header-row">
         <nav class="toolbar" data-nav="mcp"></nav>
         <script src="../js/nav.js"></script>
-        <span class="header-title">&#x1F50C; MCP Observer</span>
-    </div>
-    <div class="status">
+        <div class="status">
         <button class="clear-btn" onclick="clearRequests()">Clear</button>
         <span class="separator">|</span>
         <button class="clear-btn" onclick="document.getElementById('helpModal').showModal()">Help</button>
         <span class="separator">|</span>
         <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
     </div>
-</div>
+    </div>
+    <div class="header-row header-title-row">
+        <h1>MCP Observer</h1>
+    </div>
+</header>
 
 <div class="config-panel">
     <label for="destUrl">MCP Destination URL (the real MCP server, e.g. https://gitmcp.io/tndata/CloudDebugger)</label>
@@ -368,7 +356,7 @@
     <div class="detail-grid">
         <div class="detail-block">
             <h3>Request Body</h3>
-            <pre id="reqBody">—</pre>
+            <pre id="reqBody">-</pre>
         </div>
         <div class="detail-block">
             <div class="detail-block-header">
@@ -464,8 +452,8 @@
             const statusClass = r.statusCode < 400 ? 'status-ok' : 'status-err';
             const status = r.statusCode
                 ? `<span class="${statusClass}">${r.statusCode}</span>`
-                : '<span class="status-pending">—</span>';
-            const dur = r.durationMs == null ? '—' : `${Math.round(r.durationMs)} ms`;
+                : '<span class="status-pending">-</span>';
+            const dur = r.durationMs == null ? '-' : `${Math.round(r.durationMs)} ms`;
             const sel = r.id === selectedId ? ' selected' : '';
             return `<tr class="${sel}" onclick="selectRow('${r.id}')">
                 <td class="time">${time}</td>
@@ -479,17 +467,17 @@
     }
 
     function extractRpcMethod(body) {
-        if (!body) return '—';
+        if (!body) return '-';
         try {
             const j = JSON.parse(body);
-            if (!j.method) return '—';
+            if (!j.method) return '-';
             if (j.method === 'tools/call' && j.params?.name) {
                 const name = j.params.name.length > 24 ? j.params.name.slice(0, 24) + '…' : j.params.name;
                 return `tools/call (${name})`;
             }
             return j.method;
         } catch {}
-        return '—';
+        return '-';
     }
 
     let currentView = 'pretty';

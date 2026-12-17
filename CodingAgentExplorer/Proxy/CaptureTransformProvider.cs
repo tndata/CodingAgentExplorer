@@ -164,7 +164,7 @@ public class CaptureTransformProvider : ITransformProvider
 
             var mcpStore = httpContext.RequestServices.GetRequiredService<McpRequestStore>();
             mcpStore.Add(proxiedRequest);
-            // fire-and-forget — we're in a sync context here
+            // fire-and-forget, we're in a sync context here
             _ = hubContext.Clients.All.SendAsync("NewMcpRequest", proxiedRequest);
         }
         else
@@ -242,7 +242,7 @@ public class CaptureTransformProvider : ITransformProvider
             return;
 
         logger.LogWarning(
-            "SSE response has Content-Encoding: {Encoding} — forwarding may be corrupted. " +
+            "SSE response has Content-Encoding: {Encoding}, forwarding may be corrupted. " +
             "Ensure Accept-Encoding is stripped from outgoing requests.",
             contentEncoding);
         proxiedRequest.Error = $"Unexpected Content-Encoding on SSE stream: {contentEncoding}";

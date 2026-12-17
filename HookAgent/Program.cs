@@ -5,9 +5,9 @@ using System.Text.Json.Nodes;
 // 1. Read all STDIN (Claude Code closes stdin after writing the hook payload)
 var stdinJson = await Console.In.ReadToEndAsync();
 
-// 2. Parse to extract envelope fields — invalid JSON is treated as an empty payload
+// 2. Parse to extract envelope fields; invalid JSON is treated as an empty payload
 JsonNode? root = null;
-try { root = JsonNode.Parse(stdinJson); } catch (JsonException) { /* invalid JSON — root stays null */ }
+try { root = JsonNode.Parse(stdinJson); } catch (JsonException) { /* invalid JSON: root stays null */ }
 
 // 3. Collect Claude Code environment variables
 var envVars = new Dictionary<string, string>();
@@ -56,7 +56,7 @@ try
 }
 catch
 {
-    // Server not running — silently succeed; never block Claude Code
+    // Server not running: silently succeed; never block Claude Code
 }
 
 // 6. Relay stdout/stderr to Claude Code

@@ -1,0 +1,68 @@
+/* Shared page header and top navigation. Loaded by every dashboard page
+   that uses js/nav.js, so the bar looks and sits the same on all of them.
+   Row 1: nav on the left, page controls (.status) on the right.
+   Row 2: page title (h1) and optional page filters. */
+
+header {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 20px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    line-height: 1.5;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+    white-space: nowrap;
+}
+
+.header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 16px;
+    flex-wrap: wrap;
+    min-height: 28px;
+}
+
+.header-title-row {
+    justify-content: flex-start;
+    gap: 6px 20px;
+    min-height: 24px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.toolbar-link {
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.toolbar-link:hover {
+    text-decoration: underline;
+}
+
+.toolbar-active {
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.toolbar-sep {
+    color: var(--border);
+}
