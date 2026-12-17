@@ -91,6 +91,51 @@ header h1 {
     color: var(--border);
 }
 
+/* Agent filter dropdown (All, Main thread, one entry per subagent) */
+.agent-filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.agent-filter select {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    max-width: 22rem;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.agent-filter select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+.agent-filter.filter-active select {
+    border-color: var(--accent);
+    background: var(--accent-subtle);
+}
+
+.agent-filter select option {
+    background: var(--bg-secondary);
+    color: var(--text);
+}
+
+.hook-events-toggle.filter-disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.hook-events-toggle.filter-disabled input[type="checkbox"] {
+    cursor: default;
+}
+
 main {
     flex: 1;
     overflow: hidden;
@@ -493,6 +538,13 @@ main {
     opacity: 0.7;
 }
 .message-response .role-label { color: var(--green); }
+
+.response-empty-note {
+    align-self: flex-end;
+    font-size: 12px;
+    font-style: italic;
+    color: var(--text-secondary);
+}
 
 /* Collapsible header on user and system bubbles */
 .message .role-toggle {

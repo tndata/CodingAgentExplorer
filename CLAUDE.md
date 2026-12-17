@@ -22,6 +22,8 @@ dotnet test
 
 With the app running, `node scripts/smoke.mjs` sends a fixed set of requests (no API key, no model tokens) and checks what was captured. `node scripts/capture-summary.mjs` prints a compact summary of the captured traffic (`--json`, `--clear`). Add `--claude` to the smoke test for one tiny `claude -p` call through the proxy. Needs Node 22 or later.
 
+`node scripts/test-agents.mjs` tests the Conversation View's agent attribution and labels (`wwwroot/js/agents.js`) with hand-made requests. It needs no running app.
+
 ## Publish
 
 **Windows:**
@@ -74,6 +76,7 @@ The destination URL is checked like the API upstream (`ApiUpstreamConfig.TryNorm
 - `Proxy/DynamicProxyConfigProvider.cs` - Dynamic YARP config for Claude (8888) and MCP (9999) routes
 - `Hubs/DashboardHub.cs` - SignalR hub for real-time dashboard updates
 - `wwwroot/` - Dashboard SPA (vanilla HTML/JS/CSS + SignalR client)
+- `wwwroot/js/agents.js` - Pure ES module (no DOM) for the Conversation View's agent dropdown: attributes each request to the main thread or a subagent and builds the entry labels; imported by `conversation.js` and by `scripts/test-agents.mjs`
 - `wwwroot/mcp/` - MCP Observer page
 - `wwwroot/settings/` - Settings page (API upstream, `GET`/`POST /api/settings/api-upstream`)
 - `HookAgent/` - Single-file CLI tool used as a Claude Code hook command
@@ -98,3 +101,4 @@ Published blog posts and a conference talk describe this tool's ports, views, ho
 - Streaming SSE events are parsed to extract token usage, message ID, stop reason, and time-to-first-token
 - MCP destination URL is held in `McpProxyConfig` singleton; changing it cancels a `CancellationTokenSource` to signal YARP to reload routes via `DynamicProxyConfigProvider`
 - MCP SSE keep-alive polling (GET / with no body) is filtered out in `StoreAndNotify` before reaching the store or SignalR
+- Agent filter in the Conversation View is browser-only and does not depend on hint headers: the `x-claude-code-agent-id` header means that subagent; `cc_is_subagent=true` in the `system[0]` billing line without the header means "Subagent (unknown)"; anything else is the main thread (this includes prompt suggestions and title requests). Labels come from the `Agent` tool_use joined to its tool_result (`agentId: <id>`) by `tool_use_id`. Hook events and non-message requests are shown only under "All". The selection is not stored and resets on reload and on Clear

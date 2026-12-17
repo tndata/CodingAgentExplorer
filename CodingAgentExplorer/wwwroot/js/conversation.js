@@ -1,3 +1,5 @@
+import { FILTER_ALL, buildAgentEntries, matchesAgentFilter } from "./agents.js";
+
 const connection = new signalR.HubConnectionBuilder()
     .withUrl("/hub")
     .withAutomaticReconnect()
@@ -6,14 +8,18 @@ const connection = new signalR.HubConnectionBuilder()
 let requests = [];
 let hookEvents = [];
 let showHookEvents = false;
+let showOtherRequests = false;
+let agentFilter = FILTER_ALL; // agent dropdown value; not kept across reloads, agent ids only hold for the buffer
 
 // DOM
 const feed = document.getElementById("conversationFeed");
 const hookCount = document.getElementById("hookCount");
+const otherCount = document.getElementById("otherCount");
 
 // Receive history
 connection.on("History", (history) => {
     requests = history;
+    refreshAgentFilter();
     renderFeed();
     updateCount();
 });
@@ -37,6 +43,8 @@ connection.on("NewHookEvent", (evt) => {
 connection.on("Cleared", () => {
     requests = [];
     hookEvents = [];
+    agentFilter = FILTER_ALL;
+    refreshAgentFilter();
     renderFeed();
     updateCount();
 });
@@ -49,6 +57,84 @@ document.getElementById("clearBtn").addEventListener("click", () => {
 // Hook events checkbox
 const hookCb = document.getElementById("showHookEvents");
 hookCb.addEventListener("change", () => { showHookEvents = hookCb.checked; renderFeed(); });
+
+// Other requests checkbox (model lists, token counting and anything else that is not a message call)
+const otherCb = document.getElementById("showOtherRequests");
+otherCb.addEventListener("change", () => { showOtherRequests = otherCb.checked; renderFeed(); });
+
+// A message call: POST to a path ending in /v1/messages (query string ignored).
+// GET /v1/models and POST /v1/messages/count_tokens are not, and are hidden by default.
+function isMessageRequest(req) {
+    const path = (req.path || "").split("?")[0].replace(/\/+$/, "");
+    return (req.method || "").toUpperCase() === "POST" && /\/v1\/messages$/.test(path);
+}
+
+function isRequestShown(req) {
+    // With an agent selected, only message calls of that agent are shown ("Other Requests" only under All).
+    if (agentFilter !== FILTER_ALL) return isMessageRequest(req) && matchesAgentFilter(req, agentFilter);
+    return showOtherRequests || isMessageRequest(req);
+}
+
+// Hook events are shown only under "All".
+function areHookEventsShown() {
+    return showHookEvents && agentFilter === FILTER_ALL;
+}
+
+// ---------- Agent filter ----------
+
+const agentSelect = document.getElementById("agentFilter");
+const agentFilterLabel = agentSelect.closest("label");
+let agentEntriesKey = "";
+
+agentSelect.addEventListener("change", () => {
+    agentFilter = agentSelect.value;
+    updateAgentFilterState();
+    renderFeed();
+});
+
+// Rebuilds the dropdown from the buffer. The selection is kept; an entry that has left the buffer
+// stays in the list while it is selected.
+function refreshAgentFilter() {
+    const entries = buildAgentEntries(requests.filter(isMessageRequest));
+    if (!entries.some(e => e.value === agentFilter)) {
+        const previous = Array.from(agentSelect.options).find(o => o.value === agentFilter);
+        if (previous) entries.push({ value: previous.value, label: previous.textContent, title: previous.title });
+        else agentFilter = FILTER_ALL;
+    }
+    const key = JSON.stringify(entries);
+    if (key !== agentEntriesKey) {
+        agentEntriesKey = key;
+        agentSelect.replaceChildren(...entries.map(e => {
+            const opt = document.createElement("option");
+            opt.value = e.value;
+            opt.textContent = e.label;
+            opt.title = e.title;
+            return opt;
+        }));
+    }
+    agentSelect.value = agentFilter;
+    updateAgentFilterState();
+}
+
+// Tooltip of the dropdown, highlight while filtered, and the toggles that only apply under "All".
+function updateAgentFilterState() {
+    const selected = agentSelect.selectedOptions[0];
+    const filtered = agentFilter !== FILTER_ALL;
+    agentSelect.title = selected && filtered ? selected.title : "Show the requests of one agent";
+    agentFilterLabel.classList.toggle("filter-active", filtered);
+    for (const cb of [hookCb, otherCb]) {
+        cb.disabled = filtered;
+        const label = cb.closest("label");
+        label.classList.toggle("filter-disabled", filtered);
+        if (filtered) {
+            if (label.dataset.baseTitle === undefined) label.dataset.baseTitle = label.title || "";
+            label.title = "Shown only when the agent filter is All";
+        } else if (label.dataset.baseTitle !== undefined) {
+            label.title = label.dataset.baseTitle;
+            delete label.dataset.baseTitle;
+        }
+    }
+}
 
 // Receive new request
 connection.on("NewRequest", (req) => {
@@ -64,7 +150,8 @@ connection.on("NewRequest", (req) => {
         }
     } else {
         requests.push(req);
-        appendExchange(req);
+        refreshAgentFilter();
+        if (isRequestShown(req)) appendExchange(req);
     }
     updateCount();
     autoScroll();
@@ -82,8 +169,8 @@ try {
 function renderFeed() {
     feed.innerHTML = "";
     const items = [
-        ...requests.map(r => ({ kind: "request", ts: new Date(r.timestamp), data: r })),
-        ...(showHookEvents ? hookEvents.map(e => ({ kind: "hook", ts: new Date(e.timestamp), data: e })) : []),
+        ...requests.filter(isRequestShown).map(r => ({ kind: "request", ts: new Date(r.timestamp), data: r })),
+        ...(areHookEventsShown() ? hookEvents.map(e => ({ kind: "hook", ts: new Date(e.timestamp), data: e })) : []),
     ].sort((a, b) => a.ts - b.ts);
 
     if (items.length === 0) {
@@ -114,7 +201,7 @@ function appendExchange(req) {
 }
 
 function insertHookEventInTimeline(evt) {
-    if (!showHookEvents) return;
+    if (!areHookEventsShown()) return;
     const empty = feed.querySelector(".empty-state");
     if (empty) empty.remove();
     const el = buildHookEventElement(evt);
@@ -178,6 +265,12 @@ function buildExchangeElement(req) {
             responseMsg.appendChild(renderContentBlock(block));
         }
         messagesDiv.appendChild(responseMsg);
+    } else if (req.stopReason) {
+        // Finished, but the response had no content blocks (for example a max_tokens: 1 probe).
+        const note = document.createElement("div");
+        note.className = "response-empty-note";
+        note.textContent = `No content in the response (stop reason: ${req.stopReason})`;
+        messagesDiv.appendChild(note);
     }
 
     el.appendChild(messagesDiv);
@@ -1088,9 +1181,10 @@ function autoScroll() {
     });
 }
 
-// Number of hook events, shown next to the "Hook Events" toggle (the cards are hidden by default).
+// Number of hook events and of non-message requests, shown next to their toggles (both hidden by default).
 function updateCount() {
     hookCount.textContent = `(${hookEvents.length})`;
+    otherCount.textContent = `(${requests.filter(r => !isMessageRequest(r)).length})`;
 }
 
 // ---------- Hook Event Cards ----------

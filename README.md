@@ -7,7 +7,7 @@ With Coding Agent Explorer, you can:
 - See every API request and response between Claude Code and the Anthropic API in real time
 - Inspect full request/response headers, bodies, and streaming SSE events
 - Track token usage, model selection, and time-to-first-token
-- Follow the conversation as a readable chat-style timeline
+- Follow the conversation as a readable chat-style timeline, and filter it to the main thread or one subagent
 - Capture and inspect MCP tool calls between Claude Code and HTTP-based MCP servers
 - Monitor Claude Code hook events alongside API traffic
 - Switch the dashboard between light and dark themes, with your choice remembered across sessions
@@ -47,6 +47,8 @@ Every API request and response is captured and displayed in a table with full he
 ## Conversation View
 
 The Conversation View renders the raw API traffic as a readable chat-style timeline, showing messages, tool calls, responses, and hook events in the order they occurred.
+
+The **Agent** dropdown at the top filters the view to one agent. **All** shows everything. **Main thread** shows the main agent's requests, including its prompt suggestion and session title requests. Below that comes one entry per subagent in the order they started, labelled with the subagent type and the description from the `Agent` tool call that started it (for example `#1 Explore: List folder files`), or with the start of the agent id while that call is not in the buffer. Hover over an entry to see the full agent id. A request belongs to a subagent when it carries the `x-claude-code-agent-id` header, so the filter works without `CLAUDE_CODE_GATEWAY_HINT_HEADERS`, in the Claude Code CLI and in Claude Desktop. Hook events and other requests (such as `count_tokens`) are shown only under **All**. The list is built from the captured requests, and **Clear** resets it.
 
 <img src="docs/images/coding-agent-explorer-conversation-view.png" alt="Conversation View" width="800">
 
@@ -141,7 +143,7 @@ Open [https://localhost:5001](https://localhost:5001) in your browser. The app d
 You will see three views and a settings page:
 
 - **HTTP Inspector** - Table view of all proxied requests with headers, bodies, SSE events, and timing details
-- **Conversation View** - Chat-style display showing messages, tool use, and responses
+- **Conversation View** - Chat-style display showing messages, tool use, and responses, with an agent filter (All, Main thread, one entry per subagent)
 - **MCP Observer** - Dedicated view for inspecting MCP server traffic (see below)
 - **Settings** - Where the proxy on port 8888 sends requests (see below)
 
