@@ -1,4 +1,4 @@
-import { FILTER_ALL, buildAgentEntries, matchesAgentFilter } from "./agents.js";
+import { FILTER_ALL, buildAgentEntries, isMessageRequest, matchesAgentFilter } from "./agents.js";
 
 const connection = new signalR.HubConnectionBuilder()
     .withUrl("/hub")
@@ -10,6 +10,15 @@ let hookEvents = [];
 let showHookEvents = false;
 let showOtherRequests = false;
 let agentFilter = FILTER_ALL; // agent dropdown value; not kept across reloads, agent ids only hold for the buffer
+// ?agent=<filter value> (a link from the Agent Timeline): applied once, after the first History.
+let pendingAgentFilter = new URLSearchParams(location.search).get("agent");
+// #req-<request id> (a dot click in the Agent Timeline): scroll to that request and highlight it,
+// after the first History and again after the first HookHistory (both rebuild the feed).
+let targetRequestId = requestIdFromHash();
+let targetPendingHooks = false;
+// After a jump to a request, new requests do not pull the feed to the bottom until the user
+// scrolls back down there.
+let holdAutoScroll = false;
 
 // DOM
 const feed = document.getElementById("conversationFeed");
@@ -19,9 +28,14 @@ const otherCount = document.getElementById("otherCount");
 // Receive history
 connection.on("History", (history) => {
     requests = history;
+    applyAgentFilterFromUrl();
     refreshAgentFilter();
     renderFeed();
     updateCount();
+    if (targetRequestId !== null) {
+        scrollToTargetRequest();
+        targetPendingHooks = true;
+    }
 });
 
 // Receive hook history
@@ -29,6 +43,11 @@ connection.on("HookHistory", (history) => {
     hookEvents = history;
     renderFeed();
     updateCount();
+    if (targetPendingHooks) {
+        targetPendingHooks = false;
+        scrollToTargetRequest();
+        targetRequestId = null;
+    }
 });
 
 // Receive new hook event
@@ -62,12 +81,8 @@ hookCb.addEventListener("change", () => { showHookEvents = hookCb.checked; rende
 const otherCb = document.getElementById("showOtherRequests");
 otherCb.addEventListener("change", () => { showOtherRequests = otherCb.checked; renderFeed(); });
 
-// A message call: POST to a path ending in /v1/messages (query string ignored).
-// GET /v1/models and POST /v1/messages/count_tokens are not, and are hidden by default.
-function isMessageRequest(req) {
-    const path = (req.path || "").split("?")[0].replace(/\/+$/, "");
-    return (req.method || "").toUpperCase() === "POST" && /\/v1\/messages$/.test(path);
-}
+// isMessageRequest (agents.js): POST to a path ending in /v1/messages. GET /v1/models and
+// POST /v1/messages/count_tokens are not message calls, and are hidden by default.
 
 function isRequestShown(req) {
     // With an agent selected, only message calls of that agent are shown ("Other Requests" only under All).
@@ -114,6 +129,16 @@ function refreshAgentFilter() {
     }
     agentSelect.value = agentFilter;
     updateAgentFilterState();
+}
+
+// Uses the ?agent= value only when it is one of the dropdown's values for the buffer; else "All".
+// The value is compared with known values only, never inserted into the page.
+function applyAgentFilterFromUrl() {
+    if (pendingAgentFilter === null) return;
+    const wanted = pendingAgentFilter;
+    pendingAgentFilter = null;
+    const entries = buildAgentEntries(requests.filter(isMessageRequest));
+    agentFilter = entries.some(e => e.value === wanted) ? wanted : FILTER_ALL;
 }
 
 // Tooltip of the dropdown, highlight while filtered, and the toggles that only apply under "All".
@@ -215,6 +240,7 @@ function insertHookEventInTimeline(evt) {
 function buildExchangeElement(req) {
     const el = document.createElement("div");
     el.className = "exchange";
+    el.id = `req-${req.id}`;
     el.dataset.id = req.id;
     el.dataset.timestamp = new Date(req.timestamp).getTime();
 
@@ -1177,7 +1203,41 @@ function copyExchangeJson(req, btn) {
 
 function autoScroll() {
     requestAnimationFrame(() => {
+        if (holdAutoScroll) return;
         feed.scrollTop = feed.scrollHeight;
+    });
+}
+
+feed.addEventListener("scroll", () => {
+    if (holdAutoScroll && feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 40) holdAutoScroll = false;
+});
+
+// The request id in #req-<id>, or null. Only compared with the ids of the captured requests.
+function requestIdFromHash() {
+    const m = /^#req-(.+)$/.exec(location.hash);
+    if (!m) return null;
+    try {
+        return decodeURIComponent(m[1]);
+    } catch {
+        return null;
+    }
+}
+
+// Scrolls to the #req-<id> request and highlights it briefly. When it is not on the page (evicted
+// from the buffer, or filtered out), the feed opens at the top. Runs after autoScroll's frame.
+function scrollToTargetRequest() {
+    const id = targetRequestId;
+    requestAnimationFrame(() => {
+        const target = Array.from(feed.querySelectorAll(".exchange")).find(card => card.dataset.id === id);
+        holdAutoScroll = true;
+        if (!target) {
+            feed.scrollTop = 0;
+            return;
+        }
+        target.scrollIntoView({ block: "start" });
+        target.classList.remove("exchange-target");
+        void target.offsetWidth; // restart the highlight animation
+        target.classList.add("exchange-target");
     });
 }
 

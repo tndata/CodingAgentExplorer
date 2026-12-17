@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Agent Explorer - Agent Timeline</title>
+    <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/timeline.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-left">
+            <nav class="toolbar" data-nav="timeline"></nav>
+            <script src="../js/nav.js"></script>
+            <h1>Agent Timeline</h1>
+        </div>
+        <div class="status">
+            <span id="summary" title="Session message requests shown (count_tokens, prompt suggestions and title requests are left out)">0 requests</span>
+            <span class="separator">|</span>
+            <button id="clearBtn" class="clear-btn">Clear</button>
+            <span class="separator">|</span>
+            <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+        </div>
+    </header>
+
+    <main id="timelineScroll">
+        <div id="timeline" class="timeline">
+            <p class="empty-state">Waiting for session requests...</p>
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
+    <script type="module" src="../js/timeline.js"></script>
+</body>
+</html>

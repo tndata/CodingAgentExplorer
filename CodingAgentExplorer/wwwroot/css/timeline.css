@@ -1,0 +1,250 @@
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 20px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+header h1 {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.header-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.toolbar-link {
+    color: var(--accent);
+    text-decoration: none;
+}
+
+.toolbar-link:hover {
+    text-decoration: underline;
+}
+
+.toolbar-active {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.toolbar-sep,
+.separator {
+    color: var(--border);
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.clear-btn {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+.clear-btn:hover {
+    background: var(--red);
+    color: var(--text);
+    border-color: var(--red);
+}
+
+main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px 40px;
+}
+
+.empty-state {
+    color: var(--text-secondary);
+    text-align: center;
+    margin-top: 40px;
+    font-size: 14px;
+}
+
+/* ---------- Timeline ---------- */
+
+.tl-body {
+    --tl-time-width: 72px;
+    position: relative;
+}
+
+/* Height must match ROW_HEIGHT in timeline.js. */
+.tl-row {
+    display: flex;
+    align-items: center;
+    height: 26px;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+.tl-row:hover:not(.tl-divider) {
+    background: var(--bg-secondary);
+}
+
+.tl-time {
+    width: var(--tl-time-width);
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 11px;
+}
+
+.tl-graph-space {
+    flex-shrink: 0;
+}
+
+.tl-text {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+    padding-left: 6px;
+}
+
+.tl-owner {
+    font-weight: 600;
+}
+
+.tl-model {
+    color: var(--text-secondary);
+}
+
+.tl-prompt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tl-tools {
+    color: var(--text-secondary);
+    opacity: 0.8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tl-chip {
+    border: 1px solid currentColor;
+    border-radius: 10px;
+    padding: 0 8px;
+    line-height: 18px;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 40rem;
+}
+
+.tl-chip:hover {
+    background: var(--bg-tertiary);
+}
+
+.tl-chip-join {
+    border-style: dashed;
+}
+
+.tl-divider {
+    border-top: 1px solid var(--border);
+    color: var(--text-secondary);
+}
+
+.tl-divider-text {
+    padding-left: 6px;
+    font-style: italic;
+}
+
+/* The SVG lies over the graph column only, so the text column stays clickable. */
+.tl-graph {
+    position: absolute;
+    top: 0;
+    left: var(--tl-time-width);
+    overflow: visible;
+    pointer-events: none;
+}
+
+.tl-line {
+    fill: none;
+    stroke-width: 2;
+}
+
+.tl-open {
+    stroke-dasharray: 4 3;
+}
+
+.tl-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 10;
+    pointer-events: stroke;
+    cursor: pointer;
+}
+
+.tl-dot {
+    stroke: var(--bg);
+    stroke-width: 2;
+    pointer-events: all;
+    cursor: pointer;
+}
+
+.tl-dot:hover {
+    stroke: var(--text);
+}
+
+/* Column colors: the spine, then three branch colors in turn. */
+.tl-line.tl-c0 { stroke: var(--accent); }
+.tl-line.tl-c1 { stroke: var(--purple); }
+.tl-line.tl-c2 { stroke: var(--green); }
+.tl-line.tl-c3 { stroke: var(--orange); }
+
+.tl-dot.tl-c0 { fill: var(--accent); }
+.tl-dot.tl-c1 { fill: var(--purple); }
+.tl-dot.tl-c2 { fill: var(--green); }
+.tl-dot.tl-c3 { fill: var(--orange); }
+
+.tl-owner.tl-c0, .tl-chip.tl-c0 { color: var(--accent); }
+.tl-owner.tl-c1, .tl-chip.tl-c1 { color: var(--purple); }
+.tl-owner.tl-c2, .tl-chip.tl-c2 { color: var(--green); }
+.tl-owner.tl-c3, .tl-chip.tl-c3 { color: var(--orange); }
+
+/* Error responses: a red dot in any column (after the column colors, so it wins). */
+.tl-dot.tl-dot-error {
+    fill: var(--red);
+}

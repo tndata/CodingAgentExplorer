@@ -68,6 +68,7 @@
         }
         .card-inspector .card-icon { color: var(--accent); }
         .card-conversation .card-icon { color: var(--purple); }
+        .card-timeline .card-icon { color: var(--purple); }
         .card-mcp .card-icon { color: var(--green); }
         .card-settings .card-icon { color: var(--orange); }
         footer {
@@ -104,6 +105,11 @@
             <span class="card-icon">&#x1F4AC;</span>
             <h2>Conversation View</h2>
             <p>Chat-style display of Claude conversations showing messages, tool use, and responses.</p>
+        </a>
+        <a href="/timeline/index.html" class="card card-timeline">
+            <span class="card-icon">&#x1F500;</span>
+            <h2>Agent Timeline</h2>
+            <p>Git-graph view of a Claude Code run: the main agent as a spine, each subagent as a branch from its start to its report.</p>
         </a>
         <a href="/mcp/index.html" class="card card-mcp">
             <span class="card-icon">&#x1F50C;</span>

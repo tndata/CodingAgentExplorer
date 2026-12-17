@@ -9,8 +9,8 @@
 import assert from "node:assert/strict";
 import {
     FILTER_ALL, FILTER_MAIN, FILTER_UNKNOWN,
-    attributeRequest, buildAgentEntries, extractSpawns, filterValueForAgent, filterValueOf,
-    getHeader, hasSubagentBillingFlag, matchesAgentFilter, subagentLabel,
+    attributeRequest, buildAgentEntries, extractReturns, extractSpawns, filterValueForAgent, filterValueOf,
+    getHeader, hasSubagentBillingFlag, isMessageRequest, isSideRequest, matchesAgentFilter, sessionIdOf, subagentLabel,
 } from "../CodingAgentExplorer/wwwroot/js/agents.js";
 
 let passed = 0;
@@ -243,8 +243,8 @@ test("extractSpawns joins Agent tool_use to tool_result agentId (array and strin
     for (const asArray of [true, false]) {
         const spawns = extractSpawns(mainAfterLaunch({}, { asArray }));
         assert.deepEqual(spawns, [
-            { agentId: AGENT_A, subagentType: "Explore", description: "List folder files" },
-            { agentId: AGENT_B, subagentType: "Explore", description: "Check installed .NET SDKs" },
+            { agentId: AGENT_A, toolUseId: "toolu_A", subagentType: "Explore", description: "List folder files" },
+            { agentId: AGENT_B, toolUseId: "toolu_B", subagentType: "Explore", description: "Check installed .NET SDKs" },
         ]);
     }
 });
@@ -368,6 +368,80 @@ test("missing or empty filter value matches everything", () => {
     assert.equal(matchesAgentFilter(req, undefined), true);
     assert.equal(matchesAgentFilter(req, ""), true);
     assert.equal(matchesAgentFilter(req, FILTER_ALL), true);
+});
+
+// ---------- Additions for the Agent Timeline (isMessageRequest, sessionIdOf, isSideRequest, extractReturns) ----------
+
+test("isMessageRequest: POST /v1/messages only (query and trailing slash ignored)", () => {
+    assert.equal(isMessageRequest(mainSpawnTurn()), true);
+    assert.equal(isMessageRequest({ method: "post", path: "/v1/messages/" }), true);
+    assert.equal(isMessageRequest(countTokens()), false);
+    assert.equal(isMessageRequest({ method: "GET", path: "/v1/models" }), false);
+    assert.equal(isMessageRequest({ method: "GET", path: "/v1/messages" }), false);
+    assert.equal(isMessageRequest(undefined), false);
+});
+
+test("sessionIdOf: header first, then metadata.user_id (JSON string, object, older form), else null", () => {
+    assert.equal(sessionIdOf(mainSpawnTurn()), SESSION);
+    const fromJson = request({ headers: {}, body: { metadata: { user_id: JSON.stringify({ device_id: "d", session_id: "s-json" }) }, messages: [] } });
+    assert.equal(sessionIdOf(fromJson), "s-json");
+    const fromObject = request({ headers: {}, body: { metadata: { user_id: { session_id: "s-obj" } }, messages: [] } });
+    assert.equal(sessionIdOf(fromObject), "s-obj");
+    const legacy = request({ headers: {}, body: { metadata: { user_id: "user_abc_account__session_1234-abcd" }, messages: [] } });
+    assert.equal(sessionIdOf(legacy), "1234-abcd");
+    assert.equal(sessionIdOf(desktopAppTitle()), null);
+    assert.equal(sessionIdOf(request({ headers: {}, body: undefined })), null);
+});
+
+test("isSideRequest: suggestion, CLI title and Desktop app title, with and without hint headers", () => {
+    for (const req of [suggestion(), suggestion({ hints: true }), cliTitle(), cliTitle({ hints: true }), desktopAppTitle()]) {
+        assert.equal(isSideRequest(req), true, req.requestBody.slice(0, 80));
+    }
+});
+
+test("isSideRequest: conversation turns are not side requests, even when they mention the markers", () => {
+    for (const opts of [{}, { hints: true }, { entrypoint: "claude-desktop-3p" }]) {
+        const run = twoSubagentRun(opts);
+        for (const req of [run.spawn, run.subA1, run.subB2, run.running, run.report]) assert.equal(isSideRequest(req), false);
+    }
+    const mentions = request({
+        headers: cliHeaders(),
+        body: { messages: [
+            { role: "user", content: "What does [SUGGESTION MODE: mean in CAE?" },
+            { role: "assistant", content: "It marks a json_schema title request." },
+            { role: "user", content: "Thanks" },
+        ] },
+    });
+    assert.equal(isSideRequest(mentions), false);
+});
+
+function handBackText(agentId, escaped = false) {
+    const lt = escaped ? "<\\~" : "<";
+    return `Another Claude session sent a message:\n${lt}agent-message from="${agentId}">\n[Subagent hand-back]\n  Report.\n${lt}/agent-message>\nThat "other Claude session" is an agent working inside this same session.`;
+}
+
+function notificationText(agentId) {
+    return `[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>\n<task-id>${agentId}</task-id>\n<status>completed</status>\n<summary>Done</summary>\n</task-notification>`;
+}
+
+test("extractReturns finds the hand-back and the task-notification (also the <\\~ form)", () => {
+    const req = request({
+        headers: cliHeaders(),
+        body: { messages: [
+            { role: "user", content: [{ type: "text", text: "hello" }, { type: "text", text: handBackText(AGENT_A) }] },
+            { role: "system", content: [{ type: "text", text: notificationText(AGENT_B) }] },
+            { role: "user", content: handBackText(AGENT_B, true) },
+        ] },
+    });
+    assert.deepEqual(extractReturns(req), [AGENT_A, AGENT_B]);
+    const inToolResult = request({ headers: cliHeaders(), body: { messages: [{ role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: [{ type: "text", text: notificationText(AGENT_A) }] }] }] } });
+    assert.deepEqual(extractReturns(inToolResult), [AGENT_A]);
+});
+
+test("extractReturns: nothing in a plain turn, a missing body or broken JSON", () => {
+    assert.deepEqual(extractReturns(mainAfterLaunch()), []);
+    assert.deepEqual(extractReturns(request({ headers: cliHeaders(), body: undefined })), []);
+    assert.deepEqual(extractReturns({ requestBody: "{agent-message from=\"x\"" }), []);
 });
 
 test("no text written by agents.js contains an em dash", () => {

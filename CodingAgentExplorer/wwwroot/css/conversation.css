@@ -165,6 +165,17 @@ main {
     border: 1px solid var(--border);
     border-radius: 8px;
     flex-shrink: 0;
+    scroll-margin-top: 12px; /* room above a card scrolled to with #req-<id> */
+}
+
+/* The request opened from the Agent Timeline (#req-<id>): a short highlight. */
+.exchange.exchange-target {
+    animation: exchange-target-flash 2.5s ease-out;
+}
+
+@keyframes exchange-target-flash {
+    0%, 40% { box-shadow: 0 0 0 3px var(--accent); }
+    100% { box-shadow: 0 0 0 3px transparent; }
 }
 
 /* Meta bar */

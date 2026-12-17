@@ -8,6 +8,7 @@ With Coding Agent Explorer, you can:
 - Inspect full request/response headers, bodies, and streaming SSE events
 - Track token usage, model selection, and time-to-first-token
 - Follow the conversation as a readable chat-style timeline, and filter it to the main thread or one subagent
+- See how a run spreads over agents in the Agent Timeline: the main agent as a spine, each subagent as a branch from its start to its report
 - Capture and inspect MCP tool calls between Claude Code and HTTP-based MCP servers
 - Monitor Claude Code hook events alongside API traffic
 - Switch the dashboard between light and dark themes, with your choice remembered across sessions
@@ -34,9 +35,9 @@ The blog posts walk through what the tool shows, with screenshots:
 
 ## Dashboard
 
-The dashboard offers three views for inspecting your coding agent's activity: HTTP Inspector, Conversation View, and MCP Observer.
+The dashboard offers four views for inspecting your coding agent's activity: HTTP Inspector, Conversation View, Agent Timeline, and MCP Observer.
 
-<img src="docs/images/Coding_Agent_Explorer_Main_Page_With_MCP.png" alt="Coding Agent Explorer - Main Page" width="800">
+<img src="docs/images/Coding_Agent_Explorer_Main_Page.png" alt="Coding Agent Explorer - Main Page" width="800">
 
 ## HTTP Inspector
 
@@ -51,6 +52,14 @@ The Conversation View renders the raw API traffic as a readable chat-style timel
 The **Agent** dropdown at the top filters the view to one agent. **All** shows everything. **Main thread** shows the main agent's requests, including its prompt suggestion and session title requests. Below that comes one entry per subagent in the order they started, labelled with the subagent type and the description from the `Agent` tool call that started it (for example `#1 Explore: List folder files`), or with the start of the agent id while that call is not in the buffer. Hover over an entry to see the full agent id. A request belongs to a subagent when it carries the `x-claude-code-agent-id` header, so the filter works without `CLAUDE_CODE_GATEWAY_HINT_HEADERS`, in the Claude Code CLI and in Claude Desktop. Hook events and other requests (such as `count_tokens`) are shown only under **All**. The list is built from the captured requests, and **Clear** resets it.
 
 <img src="docs/images/coding-agent-explorer-conversation-view.png" alt="Conversation View" width="800">
+
+## Agent Timeline
+
+The Agent Timeline shows how a Claude Code run spreads across the main agent and its subagents, drawn like a git graph with one row per API request.
+
+The main agent runs down the left as the spine. Each subagent gets its own branch, from the request that started it to the request where it reported back, so subagents that run in parallel sit side by side. A row shows the prompt where it changes, and otherwise the names of the tools that just ran. Click a dot to open that request in the Conversation View, or a branch to see only that subagent's conversation. The timeline shows what is in the buffer, so click **Clear**, run a prompt, and explore the result.
+
+<img src="docs/images/Agentic-timeline.png" alt="Agent Timeline" width="800">
 
 ## MCP Observer
 
@@ -140,10 +149,11 @@ Then use Claude Code as you normally would.
 
 Open [https://localhost:5001](https://localhost:5001) in your browser. The app does not open it for you, except when you start it from Visual Studio.
 
-You will see three views and a settings page:
+You will see four views and a settings page:
 
 - **HTTP Inspector** - Table view of all proxied requests with headers, bodies, SSE events, and timing details
 - **Conversation View** - Chat-style display showing messages, tool use, and responses, with an agent filter (All, Main thread, one entry per subagent)
+- **Agent Timeline** - Git-graph view of a run: the main agent as a spine, each subagent as a branch from its start to its report (see [Agent Timeline](#agent-timeline))
 - **MCP Observer** - Dedicated view for inspecting MCP server traffic (see below)
 - **Settings** - Where the proxy on port 8888 sends requests (see below)
 
@@ -412,10 +422,11 @@ Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` repl
 │       ├── index.html                  # Landing page with view selection
 │       ├── inspector/                  # HTTP Inspector view
 │       ├── conversation/               # Conversation view
+│       ├── timeline/                   # Agent Timeline view
 │       ├── mcp/                        # MCP Observer view
 │       ├── settings/                   # Settings page (API upstream)
 │       ├── css/                        # Stylesheets
-│       └── js/                         # Dashboard and conversation scripts
+│       └── js/                         # Dashboard, conversation and timeline scripts, shared navigation bar
 └── HookAgent/                          # Single-file CLI tool for Claude Code hooks
 ```
 

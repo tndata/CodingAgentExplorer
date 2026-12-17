@@ -6,6 +6,8 @@ const connection = new signalR.HubConnectionBuilder()
 let requests = [];
 let selectedId = null;
 let activeTab = "overview";
+// ?id=<request id> (a link from the Agent Timeline): select that request once, after the first History.
+let pendingSelectId = new URLSearchParams(location.search).get("id");
 
 // DOM elements
 const tbody = document.getElementById("requestTableBody");
@@ -18,7 +20,22 @@ const closeDetail = document.getElementById("closeDetail");
 connection.on("History", (history) => {
     requests = history;
     renderTable();
+    selectFromUrl();
 });
+
+// Selects and scrolls to the request named by ?id=, if it is in the buffer. The value is only
+// compared with the ids of captured requests, never inserted into the page.
+function selectFromUrl() {
+    if (pendingSelectId === null) return;
+    const req = requests.find(r => r.id === pendingSelectId);
+    pendingSelectId = null;
+    if (!req) return;
+    selectedId = req.id;
+    showDetail(req);
+    renderTable();
+    const row = tbody.querySelector("tr.selected");
+    if (row) row.scrollIntoView({ block: "center" });
+}
 
 // Receive clear
 connection.on("Cleared", () => {
