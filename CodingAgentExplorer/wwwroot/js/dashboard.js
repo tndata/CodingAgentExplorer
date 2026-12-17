@@ -156,6 +156,7 @@ function renderDetailTab(req) {
             break;
         case "response":
             detailContent.innerHTML = renderResponse(req);
+            setupSectionCopyButtons();
             break;
         case "events":
             detailContent.innerHTML = renderEvents(req);
@@ -234,7 +235,7 @@ function renderOverview(req) {
 
 function renderRequest(req) {
     const headers = Object.entries(req.requestHeaders || {})
-        .map(([k, v]) => `${esc(k)}: ${esc(v)}`)
+        .map(([k, v]) => `${k}: ${v}`)
         .join("\n");
 
     let body = req.requestBody || "";
@@ -269,7 +270,7 @@ function renderRequest(req) {
 
 function renderResponse(req) {
     const headers = Object.entries(req.responseHeaders || {})
-        .map(([k, v]) => `${esc(k)}: ${esc(v)}`)
+        .map(([k, v]) => `${k}: ${v}`)
         .join("\n");
 
     let body = req.responseBody || "";
@@ -279,7 +280,10 @@ function renderResponse(req) {
 
     return `
         <div class="detail-section">
-            <h3>Response Headers</h3>
+            <div class="section-header">
+                <h3>Response Headers</h3>
+                <button class="section-copy-btn">Copy</button>
+            </div>
             <pre class="code-block">${esc(headers) || "(none)"}</pre>
         </div>
         <div class="detail-section">
