@@ -85,5 +85,29 @@ test("maxInputTokensOf: null when the model or the field is missing", () => {
     assert.equal(maxInputTokensOf({ data: [{ id: "m", max_input_tokens: 0 }] }, "m"), null);
 });
 
+test("findModelSpecs: which trailing [..] tag is removed (pinned before the regex change)", () => {
+    const ids = ["a", "x]y", "a[b]]", "abc", "a[b]c", "plain", "claude-opus-5-5 ", "q[r"];
+    const specs = { data: ids.map(id => ({ type: "model", id })) };
+    const found = (wanted) => findModelSpecs(specs, wanted)?.id ?? null;
+    // The leftmost "[" with no "]" between it and the final "]" starts the tag.
+    assert.equal(found("a[b[c]"), "a");
+    assert.equal(found("x]y[z]"), "x]y");
+    assert.equal(found("a[]"), "a");
+    assert.equal(found("A[1M]"), "a");
+    assert.equal(found("a[b][c]"), null); // "a[b]" is not in the list
+    assert.equal(found("q[r[s]"), null);  // "q" is not in the list; "q[r" is not tried
+    // No tag at the end: nothing removed, so no match unless the id itself is in the list.
+    assert.equal(found("a]"), null);
+    assert.equal(found("abc["), null);
+    assert.equal(found("zz[b]c"), null);
+    assert.equal(found("a[b]]"), "a[b]]");
+    // A whole id in brackets leaves an empty name, which matches nothing.
+    assert.equal(found("[]"), null);
+    assert.equal(found("[x]"), null);
+    // A space before the tag stays (the name is not trimmed again), and list ids are trimmed.
+    assert.equal(found("claude-opus-5-5 [1m]"), null);
+    assert.equal(found("plain [1m]"), null);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

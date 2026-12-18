@@ -318,11 +318,11 @@ function chip(text, title) {
 function hiddenText(text) {
     const span = document.createElement("span");
     span.className = "visually-hidden";
-    span.textContent = `: ${text.replace(/\n/g, " ")}`;
+    span.textContent = `: ${text.replaceAll("\n", " ")}`;
     return span;
 }
 
 // API keys as words: "server_tools" becomes "server tools".
 function label(key) {
-    return key.replace(/_/g, " ");
+    return key.replaceAll("_", " ");
 }

@@ -438,5 +438,49 @@ test("lifecycleOf and isExpanded: missing and odd inputs (pinned before the opti
     assert.equal(isExpanded(new Set(["x"]), "x"), true);
 });
 
+test("loadErrorText: trailing dots and spaces on the reason (pinned before the regex change)", () => {
+    const why = (reason, status = 400) => loadErrorText({ ok: false, status, reason }).replace(/ Instead, .*$/, "");
+    assert.equal(why("Bad request."), "Could not load the model list: HTTP 400, Bad request.");
+    assert.equal(why("Bad request..."), "Could not load the model list: HTTP 400, Bad request.");
+    assert.equal(why("  spaced out.  "), "Could not load the model list: HTTP 400, spaced out.");
+    assert.equal(why("a.b. ."), "Could not load the model list: HTTP 400, a.b. .");
+    assert.equal(why("..."), "Could not load the model list: HTTP 400.");
+    assert.equal(why("."), "Could not load the model list: HTTP 400.");
+    assert.equal(why(""), "Could not load the model list: HTTP 400.");
+    assert.equal(why("HTTP 302.", 302), "Could not load the model list: HTTP 302.");
+    assert.equal(why("no dot"), "Could not load the model list: HTTP 400, no dot.");
+    assert.equal(why(42), "Could not load the model list: HTTP 400.");
+    assert.equal(why("ends with dots...", null), "Could not load the model list: ends with dots.");
+});
+
+test("capabilityTooltip: underscores in every part become spaces (pinned before replaceAll)", () => {
+    const key = Object.keys(CAPABILITY_TOOLTIPS)[0];
+    const text = CAPABILITY_TOOLTIPS[key];
+    assert.equal(capabilityTooltip(key, ["a_b_c", "__x__", "web_search_20250305", "plain", "a_b_c", "", null]), `${text}\nIncludes: a b c,   x  , web search, plain`);
+});
+
+test("buildModelsTable: line order with ties, missing dates and mixed tiers (pinned before the byLineOrder split)", () => {
+    const m = (id, line, created_at) => ({ type: "model", id, line, created_at });
+    const specs = { data: [
+        m("none1", null, "2027-01-01T00:00:00Z"),
+        m("zeta1", "zeta", null),
+        m("beta1", "beta", "2026-05-01T00:00:00Z"),
+        m("alpha1", "alpha", "2026-05-01T00:00:00Z"),
+        m("gamma1", "gamma", "2026-06-01T00:00:00Z"),
+        m("eta1", "eta", null),
+        m("haiku1", "haiku", null),
+        m("opus1", "opus", "2020-01-01T00:00:00Z"),
+        m("Upper1", "Alpha", "2026-05-01T00:00:00Z"),
+        m("beta0", "beta", null),
+    ] };
+    const t = buildModelsTable(specs);
+    // Known lines in LINE_ORDER (dates ignored), then other lines by newest release, equal dates by
+    // name (code-unit order, so "Alpha" before "alpha"), lines without any date last by name, then no line.
+    assert.deepEqual(t.groups.map(g => g.line), ["opus", "haiku", "gamma", "Alpha", "alpha", "beta", "eta", "zeta", null]);
+    assert.deepEqual(t.groups.find(g => g.line === "beta").rows.map(r => r.id), ["beta1", "beta0"]);
+    const one = buildModelsTable({ data: [m("x1", "xenon", "2026-01-01T00:00:00Z"), m("x2", "xenon", "2026-02-01T00:00:00Z")] });
+    assert.deepEqual(one.groups.map(g => [g.line, g.rows.map(r => r.id)]), [["xenon", ["x2", "x1"]]]);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

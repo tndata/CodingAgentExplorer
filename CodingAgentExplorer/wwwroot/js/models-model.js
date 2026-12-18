@@ -65,7 +65,7 @@ export function stripVersionTag(key) {
 export function capabilityTooltip(key, parts = []) {
     if (!Object.hasOwn(CAPABILITY_TOOLTIPS, key)) return null;
     const text = CAPABILITY_TOOLTIPS[key];
-    const names = [...new Set((parts ?? []).map(p => stripVersionTag(p).replace(/_/g, " ")).filter(Boolean))];
+    const names = [...new Set((parts ?? []).map(p => stripVersionTag(p).replaceAll("_", " ")).filter(Boolean))];
     return names.length ? `${text}\nIncludes: ${names.join(", ")}` : text;
 }
 
@@ -253,10 +253,17 @@ export function loadErrorText(result) {
     if (result.ok) return null;
     const parts = [];
     if (typeof result.status === "number") parts.push(`HTTP ${result.status}`);
-    const reason = typeof result.reason === "string" ? result.reason.trim().replace(/\.+$/, "") : "";
+    const reason = typeof result.reason === "string" ? withoutTrailingDots(result.reason.trim()) : "";
     if (reason && reason !== `HTTP ${result.status}`) parts.push(reason);
     const why = parts.length ? `: ${parts.join(", ")}` : "";
     return `Could not load the model list${why}. Instead, ${DESKTOP_ROUTE}; it loads the model list itself.`;
+}
+
+// The text without the "." characters at its end (a plain loop, no regular expression).
+function withoutTrailingDots(text) {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === ".") end--;
+    return text.slice(0, end);
 }
 
 function isSupported(value) {
@@ -280,15 +287,19 @@ function byLineOrder(a, b) {
     const ka = lineKey(a), kb = lineKey(b);
     if (ka.tier !== kb.tier) return ka.tier - kb.tier;
     if (ka.tier === 0) return ka.index - kb.index;
-    if (ka.tier === 1) {
-        const ra = a.rows[0].released, rb = b.rows[0].released;
-        if (ra !== rb) {
-            if (ra === null) return 1;
-            if (rb === null) return -1;
-            return ra < rb ? 1 : -1;
-        }
-        return a.line < b.line ? -1 : a.line > b.line ? 1 : 0;
-    }
+    if (ka.tier === 1) return byNewestReleaseThenLine(a, b);
+    return 0;
+}
+
+// Two groups of other lines: the newest release first (rows[0] is a group's newest, a group without
+// any date goes last), then by line name.
+function byNewestReleaseThenLine(a, b) {
+    return byReleaseDesc(a.rows[0], b.rows[0]) || compareText(a.line, b.line);
+}
+
+function compareText(x, y) {
+    if (x < y) return -1;
+    if (x > y) return 1;
     return 0;
 }
 

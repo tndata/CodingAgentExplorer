@@ -6,6 +6,9 @@ namespace CodingAgentExplorer.Tests;
 
 public class ModelSpecsStoreTests
 {
+    // The hub's camelCase JSON options, created once and reused.
+    private static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
     // Shaped like the first page of GET /v1/models?limit=1000 (two models, trimmed).
     private const string ModelList = """
         {"data":[
@@ -140,9 +143,7 @@ public class ModelSpecsStoreTests
         // sees max_input_tokens, not maxInputTokens.
         var store = new ModelSpecsStore();
         store.TryUpdate(ModelsResponse());
-        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
-        var json = JsonSerializer.Serialize(store.Current, options);
+        var json = JsonSerializer.Serialize(store.Current, CamelCase);
 
         Assert.Contains("\"max_input_tokens\":1000000", json);
         Assert.Contains("\"has_more\":false", json);

@@ -25,7 +25,7 @@ export function findModelSpecs(specs, modelId) {
     const loose = models.find(m => normalize(m.id) === wanted);
     if (loose) return loose;
 
-    const withoutTag = wanted.replace(/\[[^\]]*\]$/, "");
+    const withoutTag = withoutTrailingTag(wanted);
     if (withoutTag !== wanted) return models.find(m => normalize(m.id) === withoutTag) ?? null;
     return null;
 }
@@ -35,6 +35,16 @@ export function maxInputTokensOf(specs, modelId) {
     const model = findModelSpecs(specs, modelId);
     const n = model ? model.max_input_tokens : null;
     return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// The text without a trailing "[...]" tag: from the first "[" after the last "]" before the final "]".
+// "a[b[c]" becomes "a", "x]y[z]" becomes "x]y"; text that does not end in such a tag is returned as is.
+// String code instead of a regular expression, so the run time stays linear.
+function withoutTrailingTag(text) {
+    if (!text.endsWith("]")) return text;
+    const inner = text.slice(0, -1);
+    const open = inner.indexOf("[", inner.lastIndexOf("]") + 1);
+    return open < 0 ? text : text.slice(0, open);
 }
 
 function normalize(id) {

@@ -292,7 +292,7 @@ function isSuggestion(parsed) {
 
 function isTitleSchema(parsed) {
     const format = parsed.output_config?.format;
-    if (!format || format.type !== "json_schema") return false;
+    if (format?.type !== "json_schema") return false;
     const props = format.schema?.properties;
     return !!(props && typeof props === "object" && Object.hasOwn(props, "title"));
 }

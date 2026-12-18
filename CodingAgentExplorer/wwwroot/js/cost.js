@@ -51,7 +51,7 @@ document.getElementById("clearBtn").addEventListener("click", () => {
 
 sessionSelect.addEventListener("change", () => {
     const sessions = listSessions(requests);
-    const last = sessions[sessions.length - 1];
+    const last = sessions.at(-1);
     // Picking the latest session means "follow the latest" again.
     selectedSession = last && sessionSelect.value === last.id ? null : sessionSelect.value;
     render();
@@ -99,7 +99,7 @@ function render() {
     if (selectedSession && !sessions.some(s => s.id === selectedSession)) selectedSession = null;
     const current = selectedSession
         ? sessions.find(s => s.id === selectedSession)
-        : sessions[sessions.length - 1];
+        : sessions.at(-1);
 
     renderSessionFilter(sessions, current);
 

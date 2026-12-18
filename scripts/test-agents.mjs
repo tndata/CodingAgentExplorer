@@ -567,6 +567,15 @@ test("extractReturns: duplicates removed in order found, odd messages, cache and
     assert.notEqual(extractReturns(null), extractReturns(null), "not cached for a non-object");
 });
 
+test("isSideRequest: title schema check with odd format values (pinned before the optional-chain change)", () => {
+    const withFormat = (format) => ({ requestBody: JSON.stringify({ output_config: { format }, note: "json_schema" }) });
+    for (const format of [0, "", false, null, "json_schema", {}, { type: "JSON_SCHEMA", schema: { properties: { title: {} } } }]) {
+        assert.equal(isSideRequest(withFormat(format)), false, JSON.stringify(format));
+    }
+    assert.equal(isSideRequest(withFormat({ type: "json_schema", schema: { properties: { title: {} } } })), true);
+    assert.equal(isSideRequest({ requestBody: JSON.stringify({ output_config: 0, note: "json_schema" }) }), false);
+});
+
 test("no text written by agents.js contains an em dash", () => {
     // Guard for the writing rule; the labels and tooltips are user-visible.
     const entries = buildAgentEntries(twoSubagentRun().all.concat([request({ headers: cliHeaders(), body: { system: systemBlocks("cli", true), messages: [] } })]));

@@ -44,7 +44,7 @@ try
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
     var resp = await http.PostAsJsonAsync(
         "http://localhost:5000/api/hook-event", payload,
-        new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+        HookJson.CamelCase);
 
     if (resp.IsSuccessStatusCode)
     {
@@ -77,4 +77,10 @@ static string? ReadString(JsonObject? obj, string name)
     {
         return null;
     }
+}
+
+// The camelCase JSON options for the dashboard call, created once.
+static class HookJson
+{
+    public static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 }

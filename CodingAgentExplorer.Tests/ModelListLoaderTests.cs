@@ -220,10 +220,9 @@ public class ModelListLoaderTests
 
     private static string AllVisibleData(Setup s, ModelListLoadResult result)
     {
-        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-        return JsonSerializer.Serialize(s.Store.GetAll(), options)
+        return JsonSerializer.Serialize(s.Store.GetAll(), RecordingProxy.Options)
             + string.Concat(s.Hub.Sent.Select(m => m.Json))
-            + JsonSerializer.Serialize(result, options);
+            + JsonSerializer.Serialize(result, RecordingProxy.Options);
     }
 
     [Fact]
@@ -509,7 +508,7 @@ internal sealed class FakeUpstream(Func<HttpRequestMessage, HttpResponseMessage>
 /// <summary>Records every SignalR message as it would be serialized (the hub's camelCase JSON).</summary>
 internal sealed class RecordingProxy : IClientProxy
 {
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    internal static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     internal sealed record Message(string Method, string Json);
 
