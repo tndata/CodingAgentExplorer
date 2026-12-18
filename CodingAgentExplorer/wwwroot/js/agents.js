@@ -53,26 +53,32 @@ function parseBody(bodyStr) {
 
 function blockText(block) {
     if (typeof block === "string") return block;
-    if (block && typeof block.text === "string") return block.text;
+    if (typeof block?.text === "string") return block.text;
     return "";
 }
 
 // True when the first system block (the billing line) has cc_is_subagent=true.
 export function hasSubagentBillingFlag(req) {
-    const body = req && req.requestBody;
+    const body = req?.requestBody;
     if (typeof body !== "string" || !body.includes("cc_is_subagent=true")) return false;
     const parsed = parseBody(body);
     if (!parsed) return false;
-    const system = parsed.system;
-    const first = Array.isArray(system) ? blockText(system[0]) : (typeof system === "string" ? system : "");
-    return /(^|[\s;])cc_is_subagent=true(;|\s|$)/.test(first);
+    return /(^|[\s;])cc_is_subagent=true(;|\s|$)/.test(firstSystemText(parsed.system));
+}
+
+// The text of the first system block: system[0] when system is an array, the whole string when it
+// is a string, else "".
+function firstSystemText(system) {
+    if (Array.isArray(system)) return blockText(system[0]);
+    if (typeof system === "string") return system;
+    return "";
 }
 
 // Returns { thread: "main" } or { thread: "subagent", agentId } (agentId is null for an unknown subagent).
 export function attributeRequest(req) {
     if (req && typeof req === "object" && attributionCache.has(req)) return attributionCache.get(req);
     let result;
-    const raw = getHeader(req && req.requestHeaders, AGENT_ID_HEADER);
+    const raw = getHeader(req?.requestHeaders, AGENT_ID_HEADER);
     const agentId = typeof raw === "string" ? raw.trim() : "";
     if (agentId) {
         result = { thread: "subagent", agentId };
@@ -102,7 +108,7 @@ export function matchesAgentFilter(req, filterValue) {
 export function extractSpawns(req) {
     if (req && typeof req === "object" && spawnCache.has(req)) return spawnCache.get(req);
     let spawns = [];
-    const body = req && req.requestBody;
+    const body = req?.requestBody;
     if (typeof body === "string" && body.includes("agentId")) {
         const parsed = parseBody(body);
         if (parsed && Array.isArray(parsed.messages)) spawns = joinSpawns(parsed.messages);
@@ -116,32 +122,46 @@ function joinSpawns(messages) {
     const results = [];
     for (const msg of messages) {
         if (!msg || !Array.isArray(msg.content)) continue;
-        for (const block of msg.content) {
-            if (!block || typeof block !== "object") continue;
-            if (block.type === "tool_use" && SPAWN_TOOL_NAMES.has(block.name) && block.id) {
-                calls.set(block.id, block.input || {});
-            } else if (block.type === "tool_result" && block.tool_use_id) {
-                results.push(block);
-            }
-        }
+        for (const block of msg.content) collectSpawnBlock(block, calls, results);
     }
     const spawns = [];
     for (const result of results) {
-        const input = calls.get(result.tool_use_id);
-        if (!input) continue;
-        const text = Array.isArray(result.content)
-            ? result.content.map(blockText).join("\n")
-            : blockText(result.content);
-        const match = AGENT_ID_IN_RESULT.exec(text);
-        if (!match) continue;
-        spawns.push({
-            agentId: match[1],
-            toolUseId: result.tool_use_id,
-            subagentType: typeof input.subagent_type === "string" ? input.subagent_type.trim() : "",
-            description: typeof input.description === "string" ? input.description.trim() : "",
-        });
+        const spawn = spawnFromResult(result, calls);
+        if (spawn) spawns.push(spawn);
     }
     return spawns;
+}
+
+// Sorts one content block: an Agent (or Task) tool_use goes into calls by id, a tool_result into results.
+function collectSpawnBlock(block, calls, results) {
+    if (!block || typeof block !== "object") return;
+    if (block.type === "tool_use" && SPAWN_TOOL_NAMES.has(block.name) && block.id) {
+        calls.set(block.id, block.input || {});
+    } else if (block.type === "tool_result" && block.tool_use_id) {
+        results.push(block);
+    }
+}
+
+// The spawn for one tool_result, or null when it has no matching Agent call or no agentId in its text.
+function spawnFromResult(result, calls) {
+    const input = calls.get(result.tool_use_id);
+    if (!input) return null;
+    const match = AGENT_ID_IN_RESULT.exec(toolResultText(result.content));
+    if (!match) return null;
+    return {
+        agentId: match[1],
+        toolUseId: result.tool_use_id,
+        subagentType: trimmedString(input.subagent_type),
+        description: trimmedString(input.description),
+    };
+}
+
+function toolResultText(content) {
+    return Array.isArray(content) ? content.map(blockText).join("\n") : blockText(content);
+}
+
+function trimmedString(value) {
+    return typeof value === "string" ? value.trim() : "";
 }
 
 export function subagentLabel(n, agentId, spawn) {
@@ -159,7 +179,7 @@ export function subagentLabel(n, agentId, spawn) {
 export function buildAgentEntries(requests) {
     const list = Array.isArray(requests) ? requests : [];
     const ordered = list
-        .map((req, index) => ({ req, index, ms: Date.parse(req && req.timestamp) }))
+        .map((req, index) => ({ req, index, ms: Date.parse(req?.timestamp) }))
         .sort((a, b) => {
             const am = Number.isNaN(a.ms) ? 0 : a.ms;
             const bm = Number.isNaN(b.ms) ? 0 : b.ms;
@@ -205,24 +225,31 @@ export function buildAgentEntries(requests) {
 // A message call: POST to a path ending in /v1/messages (query string ignored).
 // GET /v1/models and POST /v1/messages/count_tokens are not.
 export function isMessageRequest(req) {
-    const path = ((req && req.path) || "").split("?")[0].replace(/\/+$/, "");
-    return ((req && req.method) || "").toUpperCase() === "POST" && /\/v1\/messages$/.test(path);
+    const path = withoutTrailingSlashes((req?.path || "").split("?")[0]);
+    return (req?.method || "").toUpperCase() === "POST" && path.endsWith("/v1/messages");
+}
+
+// The text without the "/" characters at its end (a plain loop, no regular expression).
+function withoutTrailingSlashes(text) {
+    let end = text.length;
+    while (end > 0 && text[end - 1] === "/") end--;
+    return text.slice(0, end);
 }
 
 // The Claude Code session a request belongs to: the X-Claude-Code-Session-Id header, else
 // metadata.user_id in the body (a JSON string with session_id, or the older "..._session_<uuid>" form).
 // Returns null when neither is there.
 export function sessionIdOf(req) {
-    const raw = getHeader(req && req.requestHeaders, "x-claude-code-session-id");
+    const raw = getHeader(req?.requestHeaders, "x-claude-code-session-id");
     if (typeof raw === "string" && raw.trim()) return raw.trim();
-    const body = req && req.requestBody;
+    const body = req?.requestBody;
     if (typeof body !== "string" || !body.includes("user_id")) return null;
     const parsed = parseBody(body);
-    const userId = parsed && parsed.metadata ? parsed.metadata.user_id : null;
+    const userId = parsed?.metadata ? parsed.metadata.user_id : null;
     if (userId && typeof userId === "object" && typeof userId.session_id === "string") return userId.session_id || null;
     if (typeof userId !== "string" || !userId) return null;
     const asJson = parseBody(userId);
-    if (asJson && typeof asJson.session_id === "string" && asJson.session_id) return asJson.session_id;
+    if (typeof asJson?.session_id === "string" && asJson.session_id) return asJson.session_id;
     const legacy = /_session_([A-Za-z0-9-]+)$/.exec(userId);
     return legacy ? legacy[1] : null;
 }
@@ -232,11 +259,20 @@ export function sessionIdOf(req) {
 // with a "title" property), and anything from the Claude Desktop app itself (Electron User-Agent).
 // The hint header x-claude-code-request-class: auxiliary marks a side request too, when it is sent.
 export function isSideRequest(req) {
-    const ua = getHeader(req && req.requestHeaders, "user-agent");
+    return hasSideRequestHeader(req) || isSideRequestBody(req?.requestBody);
+}
+
+// The Electron User-Agent of the Desktop app, or the hint header x-claude-code-request-class: auxiliary.
+function hasSideRequestHeader(req) {
+    const headers = req?.requestHeaders;
+    const ua = getHeader(headers, "user-agent");
     if (typeof ua === "string" && /\bElectron\//.test(ua)) return true;
-    const cls = getHeader(req && req.requestHeaders, "x-claude-code-request-class");
-    if (typeof cls === "string" && cls.trim().toLowerCase() === "auxiliary") return true;
-    const body = req && req.requestBody;
+    const cls = getHeader(headers, "x-claude-code-request-class");
+    return typeof cls === "string" && cls.trim().toLowerCase() === "auxiliary";
+}
+
+// A CLI title request (json_schema with a "title" property) or a prompt suggestion.
+function isSideRequestBody(body) {
     if (typeof body !== "string") return false;
     const mayBeSuggestion = body.includes("[SUGGESTION MODE:");
     const mayBeTitle = body.includes("json_schema");
@@ -244,17 +280,20 @@ export function isSideRequest(req) {
     const parsed = parseBody(body);
     if (!parsed) return false;
     if (mayBeTitle && isTitleSchema(parsed)) return true;
-    if (mayBeSuggestion && Array.isArray(parsed.messages)) {
-        const lastUser = [...parsed.messages].reverse().find(m => m && m.role === "user");
-        if (lastUser && contentText(lastUser.content).trimStart().startsWith("[SUGGESTION MODE:")) return true;
-    }
-    return false;
+    return mayBeSuggestion && isSuggestion(parsed);
+}
+
+// True when the last user message starts with "[SUGGESTION MODE:".
+function isSuggestion(parsed) {
+    if (!Array.isArray(parsed.messages)) return false;
+    const lastUser = [...parsed.messages].reverse().find(m => m?.role === "user");
+    return Boolean(lastUser) && contentText(lastUser.content).trimStart().startsWith("[SUGGESTION MODE:");
 }
 
 function isTitleSchema(parsed) {
-    const format = parsed.output_config && parsed.output_config.format;
+    const format = parsed.output_config?.format;
     if (!format || format.type !== "json_schema") return false;
-    const props = format.schema && format.schema.properties;
+    const props = format.schema?.properties;
     return !!(props && typeof props === "object" && Object.hasOwn(props, "title"));
 }
 
@@ -276,22 +315,31 @@ const RETURN_TASK_ID = /<\\?~?task-id>\s*([A-Za-z0-9_-]+)/g;
 
 // Agent ids whose report is in this request body. Returns an array without duplicates, in order found.
 export function extractReturns(req) {
-    if (req && typeof req === "object" && returnCache.has(req)) return returnCache.get(req);
-    const ids = [];
-    const body = req && req.requestBody;
-    if (typeof body === "string" && (body.includes("agent-message") || body.includes("task-notification"))) {
-        const parsed = parseBody(body);
-        if (parsed && Array.isArray(parsed.messages)) {
-            for (const msg of parsed.messages) {
-                if (!msg) continue;
-                const text = contentText(msg.content);
-                if (text.includes("agent-message")) collectMatches(RETURN_AGENT_MESSAGE, text, ids);
-                if (text.includes("task-notification")) collectMatches(RETURN_TASK_ID, text, ids);
-            }
-        }
-    }
-    if (req && typeof req === "object") returnCache.set(req, ids);
+    const cacheable = req && typeof req === "object";
+    if (cacheable && returnCache.has(req)) return returnCache.get(req);
+    const ids = returnsInBody(req?.requestBody);
+    if (cacheable) returnCache.set(req, ids);
     return ids;
+}
+
+function returnsInBody(body) {
+    const ids = [];
+    if (typeof body !== "string" || !mayHoldReturn(body)) return ids;
+    const parsed = parseBody(body);
+    if (!parsed || !Array.isArray(parsed.messages)) return ids;
+    for (const msg of parsed.messages) {
+        if (msg) collectReturns(contentText(msg.content), ids);
+    }
+    return ids;
+}
+
+function mayHoldReturn(text) {
+    return text.includes("agent-message") || text.includes("task-notification");
+}
+
+function collectReturns(text, ids) {
+    if (text.includes("agent-message")) collectMatches(RETURN_AGENT_MESSAGE, text, ids);
+    if (text.includes("task-notification")) collectMatches(RETURN_TASK_ID, text, ids);
 }
 
 function collectMatches(pattern, text, ids) {

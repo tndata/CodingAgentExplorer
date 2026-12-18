@@ -235,8 +235,8 @@ function addTextSummary(obj, add) {
     }
     if (!Array.isArray(obj.content)) return;
     // No text anywhere (for example thinking + tool_use): name the first block that says what happens.
-    const block = obj.content.find(b => b && typeof b.name === "string")
-        ?? obj.content.find(b => b && typeof b.type === "string");
+    const block = obj.content.find(b => typeof b?.name === "string")
+        ?? obj.content.find(b => typeof b?.type === "string");
     if (block) add("jt-sum-label", block.name ? `${block.type}: ${block.name}` : block.type);
 }
 

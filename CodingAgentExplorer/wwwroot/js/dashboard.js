@@ -122,7 +122,7 @@ document.getElementById("copyJsonBtn").addEventListener("click", () => {
     try { requestBody = JSON.parse(req.requestBody); } catch { requestBody = req.requestBody || null; }
 
     let responseBody = null;
-    if (req.isStreaming && req.sseEvents && req.sseEvents.length > 0) {
+    if (req.isStreaming && req.sseEvents?.length > 0) {
         // For streaming responses, reconstruct from SSE events
         responseBody = req.sseEvents.map(e => {
             try { return JSON.parse(e.data); } catch { return e.data; }

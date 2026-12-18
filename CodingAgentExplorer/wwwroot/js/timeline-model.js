@@ -44,7 +44,7 @@ export function responseContains(req, text) {
     if (typeof req.responseBody === "string" && req.responseBody.includes(text)) return true;
     if (Array.isArray(req.sseEvents)) {
         for (const evt of req.sseEvents) {
-            if (evt && typeof evt.data === "string" && evt.data.includes(text)) return true;
+            if (typeof evt?.data === "string" && evt.data.includes(text)) return true;
         }
     }
     return false;
@@ -52,8 +52,27 @@ export function responseContains(req, text) {
 
 export function buildTimeline(requests) {
     const list = Array.isArray(requests) ? requests : [];
+    const entryByValue = agentEntriesByValue(list);
+    const ordered = orderedTimelineItems(list);
+    const rows = ordered.map(({ req }, i) => buildRow(req, i));
+    const reqAt = (i) => ordered[i].req;
 
-    // Labels and numbers exactly as in the Conversation View's dropdown (same input: all message calls).
+    setPromptSnippets(rows, reqAt);
+    const spawnInfo = findSpawnInfo(rows, reqAt);
+    const { agents, agentByKey } = buildAgents(rows, entryByValue);
+    linkSpawnsAndReturns(agents, spawnInfo, rows, reqAt);
+    allocateColumns(agents, rows.length);
+    for (const row of rows) {
+        if (row.owner !== OWNER_MAIN) row.column = agentByKey.get(row.owner).column;
+    }
+
+    const dividers = sessionDividers(rows);
+    const columns = agents.reduce((max, a) => Math.max(max, a.column + 1), 1);
+    return { rows, agents, dividers, columns };
+}
+
+// Labels and numbers exactly as in the Conversation View's dropdown (same input: all message calls).
+function agentEntriesByValue(list) {
     const entries = buildAgentEntries(list.filter(isMessageRequest));
     const entryByValue = new Map();
     let agentNumber = 0;
@@ -61,42 +80,47 @@ export function buildTimeline(requests) {
         if (e.value.startsWith("agent:")) entryByValue.set(e.value, { ...e, n: ++agentNumber });
         else if (e.value === FILTER_UNKNOWN) entryByValue.set(e.value, { ...e, n: null });
     }
+    return entryByValue;
+}
 
-    const ordered = list
-        .map((req, index) => ({ req, index, ms: Date.parse(req && req.timestamp) }))
+// The timeline requests sorted by timestamp, then buffer order: [{ req, index, ms }].
+function orderedTimelineItems(list) {
+    return list
+        .map((req, index) => ({ req, index, ms: Date.parse(req?.timestamp) }))
         .filter(item => isTimelineRequest(item.req))
         .sort((a, b) => {
             const am = Number.isNaN(a.ms) ? 0 : a.ms;
             const bm = Number.isNaN(b.ms) ? 0 : b.ms;
             return am - bm || a.index - b.index;
         });
+}
 
-    const rows = ordered.map(({ req }, i) => {
-        const status = typeof req.statusCode === "number" ? req.statusCode : null;
-        return {
-            index: i,
-            id: req.id,
-            timestamp: req.timestamp,
-            model: req.model || null,
-            status,
-            isError: !!req.error || (status !== null && status >= 400),
-            tokens: {
-                input: num(req.inputTokens),
-                output: num(req.outputTokens),
-                cacheWrite: num(req.cacheCreationInputTokens),
-                cacheRead: num(req.cacheReadInputTokens),
-            },
-            owner: ownerOf(req),
-            sessionId: sessionIdOf(req),
-            column: 0,
-            promptShort: null, // first PROMPT_SHORT_LENGTH characters, set only where the text changes
-            promptLong: null,  // first PROMPT_LONG_LENGTH characters, for the hover box
-            toolNames: [],     // tools whose results the last user message carries (shown when no text)
-        };
-    });
-    const reqAt = (i) => ordered[i].req;
+function buildRow(req, i) {
+    const status = typeof req.statusCode === "number" ? req.statusCode : null;
+    return {
+        index: i,
+        id: req.id,
+        timestamp: req.timestamp,
+        model: req.model || null,
+        status,
+        isError: !!req.error || (status !== null && status >= 400),
+        tokens: {
+            input: num(req.inputTokens),
+            output: num(req.outputTokens),
+            cacheWrite: num(req.cacheCreationInputTokens),
+            cacheRead: num(req.cacheReadInputTokens),
+        },
+        owner: ownerOf(req),
+        sessionId: sessionIdOf(req),
+        column: 0,
+        promptShort: null, // first PROMPT_SHORT_LENGTH characters, set only where the text changes
+        promptLong: null,  // first PROMPT_LONG_LENGTH characters, for the hover box
+        toolNames: [],     // tools whose results the last user message carries (shown when no text)
+    };
+}
 
-    // Prompt snippets: the text only on an agent's first row with that text.
+// Prompt snippets: the text only on an agent's first row with that text.
+function setPromptSnippets(rows, reqAt) {
     const lastTextByOwner = new Map();
     rows.forEach((row, i) => {
         const p = promptOf(reqAt(i));
@@ -106,8 +130,10 @@ export function buildTimeline(requests) {
         row.promptShort = truncateAtWord(p.text, PROMPT_SHORT_LENGTH);
         row.promptLong = truncateAtWord(p.text, PROMPT_LONG_LENGTH);
     });
+}
 
-    // Where each subagent was spawned: the first row whose body carries the Agent tool_result.
+// Where each subagent was spawned: the first row whose body carries the Agent tool_result.
+function findSpawnInfo(rows, reqAt) {
     const spawnInfo = new Map();
     rows.forEach((row, i) => {
         for (const spawn of extractSpawns(reqAt(i))) {
@@ -116,40 +142,57 @@ export function buildTimeline(requests) {
             }
         }
     });
+    return spawnInfo;
+}
 
-    // One agent per subagent owner, in order of first request.
+// One agent per subagent owner, in order of first request.
+function buildAgents(rows, entryByValue) {
     const agentByKey = new Map();
     const agents = [];
     rows.forEach((row, i) => {
         if (row.owner === OWNER_MAIN) return;
         let agent = agentByKey.get(row.owner);
         if (!agent) {
-            const isUnknown = row.owner === OWNER_UNKNOWN;
-            const filterValue = isUnknown ? FILTER_UNKNOWN : filterValueForAgent(row.owner);
-            const entry = entryByValue.get(filterValue);
-            agent = {
-                key: row.owner,
-                agentId: isUnknown ? null : row.owner,
-                n: entry ? entry.n : null,
-                label: entry ? entry.label : (isUnknown ? "Subagent (unknown)" : row.owner),
-                filterValue,
-                parentId: OWNER_MAIN,
-                spawnRowIndex: null,
-                firstRowIndex: i,
-                lastRowIndex: i,
-                returnRowIndex: null,
-                requestCount: 0,
-                column: null,
-                startRowIndex: null, // where the branch line starts and ends (set with the column)
-                endRowIndex: null,
-            };
+            agent = newAgent(row.owner, i, entryByValue);
             agentByKey.set(row.owner, agent);
             agents.push(agent);
         }
         agent.lastRowIndex = i;
         agent.requestCount++;
     });
+    return { agents, agentByKey };
+}
 
+function newAgent(owner, rowIndex, entryByValue) {
+    const isUnknown = owner === OWNER_UNKNOWN;
+    const filterValue = isUnknown ? FILTER_UNKNOWN : filterValueForAgent(owner);
+    const entry = entryByValue.get(filterValue);
+    return {
+        key: owner,
+        agentId: isUnknown ? null : owner,
+        n: entry ? entry.n : null,
+        label: agentLabel(entry, owner),
+        filterValue,
+        parentId: OWNER_MAIN,
+        spawnRowIndex: null,
+        firstRowIndex: rowIndex,
+        lastRowIndex: rowIndex,
+        returnRowIndex: null,
+        requestCount: 0,
+        column: null,
+        startRowIndex: null, // where the branch line starts and ends (set with the column)
+        endRowIndex: null,
+    };
+}
+
+// The dropdown label; without an entry, "Subagent (unknown)" or the agent id.
+function agentLabel(entry, owner) {
+    if (entry) return entry.label;
+    if (owner === OWNER_UNKNOWN) return "Subagent (unknown)";
+    return owner;
+}
+
+function linkSpawnsAndReturns(agents, spawnInfo, rows, reqAt) {
     for (const agent of agents) {
         if (!agent.agentId) continue;
         const info = spawnInfo.get(agent.agentId);
@@ -158,11 +201,10 @@ export function buildTimeline(requests) {
         agent.spawnRowIndex = findSpawnRow(rows, reqAt, agent, info);
         agent.returnRowIndex = findReturnRow(rows, reqAt, agent);
     }
-    allocateColumns(agents, rows.length);
-    for (const row of rows) {
-        if (row.owner !== OWNER_MAIN) row.column = agentByKey.get(row.owner).column;
-    }
+}
 
+// The first row of each session id.
+function sessionDividers(rows) {
     const dividers = [];
     const seenSessions = new Set();
     for (const row of rows) {
@@ -170,9 +212,7 @@ export function buildTimeline(requests) {
         seenSessions.add(row.sessionId);
         dividers.push({ rowIndex: row.index, sessionId: row.sessionId, timestamp: row.timestamp });
     }
-
-    const columns = agents.reduce((max, a) => Math.max(max, a.column + 1), 1);
-    return { rows, agents, dividers, columns };
+    return dividers;
 }
 
 // The parent's row whose response contains the Agent tool_use id; else the parent's last row before
@@ -210,8 +250,9 @@ function allocateColumns(agents, rowCount) {
     const taken = []; // column -> list of spans
     for (const span of spans) {
         let column = 1;
-        while (taken[column] && taken[column].some(t => t.start <= span.end && span.start <= t.end)) column++;
-        (taken[column] ||= []).push(span);
+        while (taken[column]?.some(t => t.start <= span.end && span.start <= t.end)) column++;
+        if (!taken[column]) taken[column] = [];
+        taken[column].push(span);
         span.agent.column = column;
         span.agent.startRowIndex = span.start;
         span.agent.endRowIndex = span.end;
@@ -222,7 +263,7 @@ function allocateColumns(agents, rowCount) {
 
 // "#3", or "Subagent (unknown)" when the agent has no number.
 export function agentShortName(agent) {
-    return agent && agent.n ? `#${agent.n}` : "Subagent (unknown)";
+    return agent?.n ? `#${agent.n}` : "Subagent (unknown)";
 }
 
 function pluralRequests(n) {
@@ -299,22 +340,41 @@ export function promptOf(req) {
 }
 
 function computePrompt(req) {
-    const none = { text: null, toolNames: [] };
-    const body = req && typeof req.requestBody === "string" ? req.requestBody : null;
-    if (!body) return none;
+    const messages = messagesOf(req);
+    const userIndex = messages ? lastIndexOfRole(messages, "user", messages.length - 1) : -1;
+    if (userIndex < 0) return { text: null, toolNames: [] };
+    const { texts, resultIds } = readUserBlocks(contentBlocks(messages[userIndex].content));
+    const text = texts.length ? texts.join(" ") : null;
+    return { text, toolNames: toolNamesFor(messages, userIndex, resultIds) };
+}
+
+// The messages array of the request body, or null (no body, not JSON, no messages array).
+function messagesOf(req) {
+    const body = typeof req?.requestBody === "string" ? req.requestBody : null;
+    if (!body) return null;
     let parsed;
-    try { parsed = JSON.parse(body); } catch { return none; }
-    const messages = parsed && Array.isArray(parsed.messages) ? parsed.messages : null;
-    if (!messages) return none;
+    try { parsed = JSON.parse(body); } catch { return null; }
+    return parsed && Array.isArray(parsed.messages) ? parsed.messages : null;
+}
 
-    let userIndex = -1;
-    for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i] && messages[i].role === "user") { userIndex = i; break; }
+// The index of the last message with this role at or before index from, or -1.
+function lastIndexOfRole(messages, role, from) {
+    for (let i = from; i >= 0; i--) {
+        if (messages[i]?.role === role) return i;
     }
-    if (userIndex < 0) return none;
-    const content = messages[userIndex].content;
-    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : (Array.isArray(content) ? content : []);
+    return -1;
+}
 
+// A message's content as a list of blocks: a string becomes one text block; anything else that is
+// not an array gives no blocks.
+function contentBlocks(content) {
+    if (typeof content === "string") return [{ type: "text", text: content }];
+    if (Array.isArray(content)) return content;
+    return [];
+}
+
+// The cleaned texts and the tool_result ids of the user message's blocks, in order.
+function readUserBlocks(blocks) {
     const texts = [];
     const resultIds = [];
     for (const block of blocks) {
@@ -323,26 +383,31 @@ function computePrompt(req) {
         if (block.type === "text" && typeof block.text === "string") pushText(texts, block.text);
         else if (block.type === "tool_result" && typeof block.tool_use_id === "string") resultIds.push(block.tool_use_id);
     }
-    const text = texts.length ? texts.join(" ") : null;
+    return { texts, resultIds };
+}
 
+// The tool names for the result ids, from the assistant message before the user message,
+// without duplicates, in the order of the results.
+function toolNamesFor(messages, userIndex, resultIds) {
     const toolNames = [];
-    if (resultIds.length) {
-        let assistant = null;
-        for (let i = userIndex - 1; i >= 0; i--) {
-            if (messages[i] && messages[i].role === "assistant") { assistant = messages[i]; break; }
-        }
-        const names = new Map();
-        if (assistant && Array.isArray(assistant.content)) {
-            for (const b of assistant.content) {
-                if (b && b.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string") names.set(b.id, b.name);
-            }
-        }
-        for (const id of resultIds) {
-            const name = names.get(id);
-            if (name && !toolNames.includes(name)) toolNames.push(name);
-        }
+    if (!resultIds.length) return toolNames;
+    const assistantIndex = lastIndexOfRole(messages, "assistant", userIndex - 1);
+    const names = toolUseNames(assistantIndex < 0 ? null : messages[assistantIndex]);
+    for (const id of resultIds) {
+        const name = names.get(id);
+        if (name && !toolNames.includes(name)) toolNames.push(name);
     }
-    return { text, toolNames };
+    return toolNames;
+}
+
+// tool_use id to tool name for an assistant message (empty when it has no content array).
+function toolUseNames(assistant) {
+    const names = new Map();
+    if (!assistant || !Array.isArray(assistant.content)) return names;
+    for (const b of assistant.content) {
+        if (b?.type === "tool_use" && typeof b.id === "string" && typeof b.name === "string") names.set(b.id, b.name);
+    }
+    return names;
 }
 
 function pushText(texts, raw) {
@@ -357,12 +422,12 @@ export function stripHarness(raw) {
     if (HARNESS_BLOCK_MARKERS.some(re => re.test(raw))) return "";
     let text = raw;
     for (const tag of HARNESS_ELEMENTS) {
-        text = text.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`, "g"), " ");
+        text = text.replace(new RegExp(String.raw`<${tag}\b[^>]*>[\s\S]*?</${tag}>`, "g"), " ");
         // An opening tag that is never closed: everything from it to the end is harness text.
-        text = text.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*$`), " ");
+        text = text.replace(new RegExp(String.raw`<${tag}\b[^>]*>[\s\S]*$`), " ");
     }
     for (const tag of HARNESS_WRAPPERS) {
-        text = text.replace(new RegExp(`</?${tag}\\b[^>]*>`, "g"), " ");
+        text = text.replace(new RegExp(String.raw`</?${tag}\b[^>]*>`, "g"), " ");
     }
     text = text.replace(/\s+/g, " ").trim();
     if (HARNESS_WHOLE_TEXT.test(text)) return "";

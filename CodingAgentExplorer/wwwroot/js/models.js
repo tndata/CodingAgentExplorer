@@ -42,7 +42,7 @@ connection.on("ModelSpecs", (specs) => {
 });
 
 connection.on("CredentialState", (state) => {
-    credentialHeld = Boolean(state && state.held === true);
+    credentialHeld = Boolean(state?.held === true);
     render();
 });
 

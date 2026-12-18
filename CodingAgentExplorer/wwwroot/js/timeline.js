@@ -176,61 +176,78 @@ function branchLink(agent, label, cls, tooltip) {
 
 function buildGraph(model, agentByKey, rowY, width, height) {
     const svg = svgEl("svg", { class: "tl-graph", width, height, viewBox: `0 0 ${width} ${height}` });
-    const x = (column) => GRAPH_PAD + column * COL_WIDTH + COL_WIDTH / 2;
     const rows = model.rows;
 
     // Main spine.
     svg.appendChild(svgEl("line", {
         class: `tl-line ${colorClass(0)}`,
-        x1: x(0), y1: rowY[0], x2: x(0), y2: rowY[rows.length - 1],
+        x1: columnX(0), y1: rowY[0], x2: columnX(0), y2: rowY[rows.length - 1],
     }));
 
     // Branches, drawn from the parent's column (column 0 for the main agent, the parent's for a nested agent).
-    for (const agent of model.agents) {
-        const parent = agent.parentId === OWNER_MAIN ? null : agentByKey.get(agent.parentId);
-        const pc = parent ? parent.column : 0;
-        const c = agent.column;
-        let d;
-        const yStart = rowY[agent.startRowIndex];
-        const yEnd = rowY[agent.endRowIndex];
-        if (agent.spawnRowIndex !== null) {
-            d = `M ${x(pc)} ${yStart} C ${x(pc)} ${yStart + ROW_HEIGHT * 0.6} ${x(c)} ${yStart + ROW_HEIGHT * 0.4} ${x(c)} ${yStart + ROW_HEIGHT}`;
-        } else {
-            d = `M ${x(c)} ${yStart}`;
-        }
-        if (agent.returnRowIndex !== null) {
-            d += ` L ${x(c)} ${yEnd - ROW_HEIGHT} C ${x(c)} ${yEnd - ROW_HEIGHT * 0.4} ${x(pc)} ${yEnd - ROW_HEIGHT * 0.6} ${x(pc)} ${yEnd}`;
-        } else {
-            d += ` L ${x(c)} ${yEnd}`;
-        }
-        const open = agent.returnRowIndex === null && agent.agentId !== null;
-        svg.appendChild(svgEl("path", { class: `tl-line ${colorClass(c)}${open ? " tl-open" : ""}`, d }));
-
-        // Wide transparent path on top for hover and click.
-        const hit = svgEl("path", { class: "tl-hit", d });
-        hit.appendChild(svgTitle(`${agent.label}\nClick to open in the Conversation View`));
-        hit.addEventListener("click", () => openInNewTab(conversationUrl(agent)));
-        svg.appendChild(hit);
-    }
+    for (const agent of model.agents) appendBranch(svg, agent, agentByKey, rowY);
 
     // One dot per request.
-    for (const row of rows) {
-        const dot = svgEl("circle", {
-            class: `tl-dot ${colorClass(row.column)}${row.isError ? " tl-dot-error" : ""}`,
-            cx: x(row.column), cy: rowY[row.index], r: DOT_RADIUS,
-        });
-        dot.appendChild(svgTitle(dotTooltip(row, agentByKey)));
-        // Click: the Conversation View (All) at this request. Ctrl, Cmd or middle click: the HTTP Inspector.
-        dot.addEventListener("click", (e) => openInNewTab(e.ctrlKey || e.metaKey ? inspectorUrl(row) : requestConversationUrl(row)));
-        dot.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); }); // no autoscroll cursor
-        dot.addEventListener("auxclick", (e) => {
-            if (e.button !== 1) return;
-            e.preventDefault();
-            openInNewTab(inspectorUrl(row));
-        });
-        svg.appendChild(dot);
-    }
+    for (const row of rows) svg.appendChild(buildDot(row, agentByKey, rowY));
     return svg;
+}
+
+// The x of a graph column's center line.
+function columnX(column) {
+    return GRAPH_PAD + column * COL_WIDTH + COL_WIDTH / 2;
+}
+
+// One branch: the visible line and, on top, a wide transparent path for hover and click.
+function appendBranch(svg, agent, agentByKey, rowY) {
+    const parent = agent.parentId === OWNER_MAIN ? null : agentByKey.get(agent.parentId);
+    const pc = parent ? parent.column : 0;
+    const c = agent.column;
+    const d = branchPath(agent, pc, rowY);
+    const open = agent.returnRowIndex === null && agent.agentId !== null;
+    svg.appendChild(svgEl("path", { class: `tl-line ${colorClass(c)}${open ? " tl-open" : ""}`, d }));
+
+    const hit = svgEl("path", { class: "tl-hit", d });
+    hit.appendChild(svgTitle(`${agent.label}\nClick to open in the Conversation View`));
+    hit.addEventListener("click", () => openInNewTab(conversationUrl(agent)));
+    svg.appendChild(hit);
+}
+
+// The SVG path of a branch: a curve out of the parent's column (pc) when the spawn is known, else a
+// start in its own column; then down its column, and a curve back into the parent's when it reported back.
+function branchPath(agent, pc, rowY) {
+    const c = agent.column;
+    const yStart = rowY[agent.startRowIndex];
+    const yEnd = rowY[agent.endRowIndex];
+    let d;
+    if (agent.spawnRowIndex !== null) {
+        d = `M ${columnX(pc)} ${yStart} C ${columnX(pc)} ${yStart + ROW_HEIGHT * 0.6} ${columnX(c)} ${yStart + ROW_HEIGHT * 0.4} ${columnX(c)} ${yStart + ROW_HEIGHT}`;
+    } else {
+        d = `M ${columnX(c)} ${yStart}`;
+    }
+    if (agent.returnRowIndex !== null) {
+        d += ` L ${columnX(c)} ${yEnd - ROW_HEIGHT} C ${columnX(c)} ${yEnd - ROW_HEIGHT * 0.4} ${columnX(pc)} ${yEnd - ROW_HEIGHT * 0.6} ${columnX(pc)} ${yEnd}`;
+    } else {
+        d += ` L ${columnX(c)} ${yEnd}`;
+    }
+    return d;
+}
+
+// The dot of one request, with its hover box and click handlers.
+function buildDot(row, agentByKey, rowY) {
+    const dot = svgEl("circle", {
+        class: `tl-dot ${colorClass(row.column)}${row.isError ? " tl-dot-error" : ""}`,
+        cx: columnX(row.column), cy: rowY[row.index], r: DOT_RADIUS,
+    });
+    dot.appendChild(svgTitle(dotTooltip(row, agentByKey)));
+    // Click: the Conversation View (All) at this request. Ctrl, Cmd or middle click: the HTTP Inspector.
+    dot.addEventListener("click", (e) => openInNewTab(e.ctrlKey || e.metaKey ? inspectorUrl(row) : requestConversationUrl(row)));
+    dot.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); }); // no autoscroll cursor
+    dot.addEventListener("auxclick", (e) => {
+        if (e.button !== 1) return;
+        e.preventDefault();
+        openInNewTab(inspectorUrl(row));
+    });
+    return dot;
 }
 
 function dotTooltip(row, agentByKey) {

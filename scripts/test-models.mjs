@@ -429,5 +429,14 @@ test("supported and not supported labels: plain wording, no API field names", ()
 });
 
 
+test("lifecycleOf and isExpanded: missing and odd inputs (pinned before the optional-chaining change)", () => {
+    const none = { stage: null, deprecatedAt: null, retiresAt: null };
+    for (const model of [null, undefined, 0, "", false, NaN]) assert.deepEqual(lifecycleOf(model), none);
+    assert.deepEqual(lifecycleOf({ lifecycle: "", deprecated_at: 5, retires_at: "" }), none);
+    assert.deepEqual(lifecycleOf({ lifecycle: 3, deprecated_at: "2026-10-22T00:00:00Z", retires_at: "soon" }), { stage: null, deprecatedAt: "2026-10-22", retiresAt: null });
+    for (const ids of [null, undefined, 0, "", false, NaN]) assert.equal(isExpanded(ids, "x"), false);
+    assert.equal(isExpanded(new Set(["x"]), "x"), true);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

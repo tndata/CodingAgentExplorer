@@ -444,6 +444,129 @@ test("extractReturns: nothing in a plain turn, a missing body or broken JSON", (
     assert.deepEqual(extractReturns({ requestBody: "{agent-message from=\"x\"" }), []);
 });
 
+// ---------- Characterisation tests (pin the behaviour before the SonarQube refactoring) ----------
+
+test("isMessageRequest: paths, methods and odd inputs", () => {
+    const post = (path) => isMessageRequest({ method: "POST", path });
+    assert.equal(post("/v1/messages"), true);
+    assert.equal(post("/v1/messages/"), true);
+    assert.equal(post("/v1/messages?beta=true"), true);
+    assert.equal(post("/v1/messages/?beta=true"), true);
+    assert.equal(post("/v1/messages///"), true);
+    assert.equal(post("/v1/messages//?x=1"), true);
+    assert.equal(post("/proxy/v1/messages"), true);
+    assert.equal(isMessageRequest({ method: "post", path: "/v1/messages" }), true);
+    assert.equal(isMessageRequest({ method: "GET", path: "/v1/messages" }), false);
+    assert.equal(post("/v1/messages/count_tokens"), false);
+    assert.equal(post("/v1/messages/count_tokens/"), false);
+    assert.equal(post("/v1/messagesx"), false);
+    assert.equal(post("v1/messages"), false);
+    assert.equal(post(""), false);
+    assert.equal(post("/"), false);
+    assert.equal(post("///"), false);
+    assert.equal(post(undefined), false);
+    assert.equal(isMessageRequest({ path: "/v1/messages" }), false);
+    assert.equal(isMessageRequest(null), false);
+    assert.equal(isMessageRequest(undefined), false);
+});
+
+test("hasSubagentBillingFlag: system as array (also empty), string, and anything else", () => {
+    const flag = (system) => hasSubagentBillingFlag({ requestBody: JSON.stringify({ system, note: "cc_is_subagent=true" }) });
+    assert.equal(flag([{ type: "text", text: billing("cli", true) }]), true);
+    assert.equal(flag([billing("cli", true)]), true);
+    assert.equal(flag([]), false);
+    assert.equal(flag([null]), false);
+    assert.equal(flag(billing("cli", true)), true);
+    assert.equal(flag("cc_is_subagent=true"), true);
+    assert.equal(flag("xcc_is_subagent=true"), false);
+    assert.equal(flag(undefined), false);
+    assert.equal(flag(null), false);
+    assert.equal(flag({ text: billing("cli", true) }), false);
+    assert.equal(flag(42), false);
+});
+
+test("extractSpawns: Task tool, input fallbacks, trimming, odd blocks, order of results", () => {
+    const body = {
+        messages: [
+            null,
+            { role: "user", content: "string content is skipped" },
+            { role: "user", content: [{ type: "tool_result", tool_use_id: "t3", content: "agentId: a333 early result" }] },
+            { role: "assistant", content: [
+                null,
+                "a string block",
+                { type: "tool_use", name: "Agent", input: { description: "no id" } },
+                { type: "tool_use", id: "t1", name: "Task", input: { description: "  Spaced  ", subagent_type: " Plan " } },
+                { type: "tool_use", id: "t2", name: "Agent" },
+                { type: "tool_use", id: "t3", name: "Agent", input: { description: 7, subagent_type: ["x"] } },
+            ] },
+            { role: "user", content: [
+                { type: "tool_result", content: "agentId: a999 no tool_use_id" },
+                { type: "tool_result", tool_use_id: "t2", content: [{ type: "text", text: "line one" }, "agentId: a222"] },
+                { type: "tool_result", tool_use_id: "t1", content: { text: "agentId: a111" } },
+                { type: "tool_result", tool_use_id: "t1", content: "agentId: a111b again" },
+            ] },
+        ],
+    };
+    assert.deepEqual(extractSpawns(request({ headers: cliHeaders(), body })), [
+        { agentId: "a333", toolUseId: "t3", subagentType: "", description: "" },
+        { agentId: "a222", toolUseId: "t2", subagentType: "", description: "" },
+        { agentId: "a111", toolUseId: "t1", subagentType: "Plan", description: "Spaced" },
+        { agentId: "a111b", toolUseId: "t1", subagentType: "Plan", description: "Spaced" },
+    ]);
+    assert.deepEqual(extractSpawns({ requestBody: JSON.stringify({ messages: "agentId: x" }) }), []);
+    assert.deepEqual(extractSpawns({ requestBody: JSON.stringify({ note: "agentId: x" }) }), []);
+    assert.deepEqual(extractSpawns(null), []);
+    const req = mainAfterLaunch();
+    assert.equal(extractSpawns(req), extractSpawns(req), "cached per object");
+});
+
+test("isSideRequest: headers, body shapes and where the suggestion marker sits", () => {
+    const withBody = (body, headers = {}) => ({ requestHeaders: headers, requestBody: body === undefined ? undefined : JSON.stringify(body) });
+    const title = { output_config: { format: { type: "json_schema", schema: { properties: { title: {} } } } } };
+    assert.equal(isSideRequest({ requestHeaders: { "user-agent": "x Electron/45.0 y" } }), true);
+    assert.equal(isSideRequest({ requestHeaders: { "User-Agent": "NotElectron/45.0" } }), false);
+    assert.equal(isSideRequest({ requestHeaders: { "X-Claude-Code-Request-Class": "  Auxiliary " } }), true);
+    assert.equal(isSideRequest({ requestHeaders: { "x-claude-code-request-class": "main" } }), false);
+    assert.equal(isSideRequest(null), false);
+    assert.equal(isSideRequest({}), false);
+    assert.equal(isSideRequest({ requestBody: 5 }), false);
+    assert.equal(isSideRequest({ requestBody: "{broken json_schema [SUGGESTION MODE:" }), false);
+    assert.equal(isSideRequest(withBody(title)), true);
+    assert.equal(isSideRequest(withBody({ output_config: { format: { type: "json_schema", schema: { properties: { name: {} } } } } })), false);
+    assert.equal(isSideRequest(withBody({ output_config: { format: { type: "text", schema: { properties: { title: {} } } } }, note: "json_schema" })), false);
+    assert.equal(isSideRequest(withBody({ output_config: { format: { type: "json_schema" } } })), false);
+    assert.equal(isSideRequest(withBody({ ...title, messages: [{ role: "user", content: "plain" }] })), true);
+    assert.equal(isSideRequest(withBody({ messages: [{ role: "user", content: "   [SUGGESTION MODE: x]" }] })), true);
+    assert.equal(isSideRequest(withBody({ messages: [{ role: "user", content: [{ type: "tool_result", content: "[SUGGESTION MODE: x]" }] }] })), true);
+    assert.equal(isSideRequest(withBody({ messages: [{ role: "user", content: [{ type: "text", text: "[SUGGESTION MODE: x]" }, null] }, null] })), true);
+    assert.equal(isSideRequest(withBody({ messages: [{ role: "user", content: "[SUGGESTION MODE: x]" }, { role: "user", content: "later" }] })), false);
+    assert.equal(isSideRequest(withBody({ messages: [{ role: "user", content: "[SUGGESTION MODE: x]" }, { role: "assistant", content: "ok" }] })), true);
+    assert.equal(isSideRequest(withBody({ messages: [{ role: "assistant", content: "[SUGGESTION MODE: x]" }] })), false);
+    assert.equal(isSideRequest(withBody({ messages: "[SUGGESTION MODE: x]" })), false);
+    assert.equal(isSideRequest(withBody({ note: "[SUGGESTION MODE: x] json_schema" })), false);
+});
+
+test("extractReturns: duplicates removed in order found, odd messages, cache and other inputs", () => {
+    const req = request({
+        headers: cliHeaders(),
+        body: { system: "agent-message", messages: [
+            null,
+            { role: "user", content: notificationText(AGENT_B) },
+            { role: "user", content: [{ type: "text", text: handBackText(AGENT_A) }, { type: "text", text: handBackText(AGENT_B) }] },
+            { role: "user", content: `${notificationText(AGENT_A)}\n${handBackText("a3")}` },
+            { role: "user" },
+        ] },
+    });
+    assert.deepEqual(extractReturns(req), [AGENT_B, AGENT_A, "a3"]);
+    assert.equal(extractReturns(req), extractReturns(req), "cached per object");
+    assert.deepEqual(extractReturns({ requestBody: JSON.stringify({ system: handBackText(AGENT_A), messages: [] }) }), []);
+    assert.deepEqual(extractReturns({ requestBody: JSON.stringify({ messages: handBackText(AGENT_A) }) }), []);
+    assert.deepEqual(extractReturns({ requestBody: 7 }), []);
+    assert.deepEqual(extractReturns(null), []);
+    assert.deepEqual(extractReturns("agent-message"), []);
+    assert.notEqual(extractReturns(null), extractReturns(null), "not cached for a non-object");
+});
+
 test("no text written by agents.js contains an em dash", () => {
     // Guard for the writing rule; the labels and tooltips are user-visible.
     const entries = buildAgentEntries(twoSubagentRun().all.concat([request({ headers: cliHeaders(), body: { system: systemBlocks("cli", true), messages: [] } })]));

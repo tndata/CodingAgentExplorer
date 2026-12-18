@@ -578,6 +578,144 @@ test("open branch: no join row, tooltips still build", () => {
     assert.equal(joinTooltip(b, null).split("\n").length, 4);
 });
 
+// ---------- Characterisation tests (pin the behaviour before the SonarQube refactoring) ----------
+
+test("promptOf: content shapes (string, array, null, undefined, object, number)", () => {
+    const one = (content) => promptOf(bodyOf([{ role: "user", content }]));
+    assert.deepEqual(one("Go"), { text: "Go", toolNames: [] });
+    assert.deepEqual(one([userText("Go")]), { text: "Go", toolNames: [] });
+    assert.deepEqual(one(null), { text: null, toolNames: [] });
+    assert.deepEqual(one(undefined), { text: null, toolNames: [] });
+    assert.deepEqual(one({ type: "text", text: "Go" }), { text: null, toolNames: [] });
+    assert.deepEqual(one(5), { text: null, toolNames: [] });
+    assert.deepEqual(one(""), { text: null, toolNames: [] });
+    assert.deepEqual(one([]), { text: null, toolNames: [] });
+});
+
+test("promptOf: block shapes in the last user message", () => {
+    const p = promptOf(bodyOf([{ role: "user", content: [
+        "  a plain   string block ",
+        null,
+        7,
+        { type: "image", source: {} },
+        { type: "text", text: 42 },
+        { type: "text" },
+        { type: "text", text: "<system-reminder>only harness</system-reminder>" },
+        { type: "text", text: "second\ntext" },
+        { type: "tool_result", tool_use_id: 9 },
+        { type: "tool_result" },
+    ] }]));
+    assert.deepEqual(p, { text: "a plain string block second text", toolNames: [] });
+});
+
+test("promptOf: body and message list shapes", () => {
+    const none = { text: null, toolNames: [] };
+    assert.deepEqual(promptOf({ requestBody: 12 }), none);
+    assert.deepEqual(promptOf({ requestBody: "" }), none);
+    assert.deepEqual(promptOf({ requestBody: "null" }), none);
+    assert.deepEqual(promptOf({ requestBody: "0" }), none);
+    assert.deepEqual(promptOf({ requestBody: "\"text\"" }), none);
+    assert.deepEqual(promptOf({ requestBody: JSON.stringify({ messages: "hi" }) }), none);
+    assert.deepEqual(promptOf(bodyOf([])), none);
+    assert.deepEqual(promptOf(bodyOf([null, { role: "user", content: "found" }, null, { content: "no role" }])), { text: "found", toolNames: [] });
+    assert.deepEqual(promptOf(undefined), none);
+    assert.deepEqual(promptOf("string request"), none);
+});
+
+test("promptOf: which assistant message names the tools", () => {
+    const names = (messages) => promptOf(bodyOf(messages)).toolNames;
+    // No assistant message before the user message.
+    assert.deepEqual(names([{ role: "user", content: [toolResult("t1")] }]), []);
+    // The assistant message after the user message does not count.
+    assert.deepEqual(names([{ role: "user", content: [toolResult("t1")] }, { role: "assistant", content: [toolUse("t1", "Bash")] }]), []);
+    // Assistant content as a string.
+    assert.deepEqual(names([{ role: "assistant", content: "text" }, { role: "user", content: [toolResult("t1")] }]), []);
+    // The nearest assistant message before it, skipping null and other roles; an earlier one is not used.
+    assert.deepEqual(names([
+        { role: "assistant", content: [toolUse("t1", "Old")] },
+        { role: "assistant", content: [toolUse("t2", "Read")] },
+        null,
+        { role: "system", content: "note" },
+        { role: "user", content: [toolResult("t1"), toolResult("t2")] },
+    ]), ["Read"]);
+    // tool_use blocks without a string id or name, other block types and null blocks are ignored.
+    assert.deepEqual(names([
+        { role: "assistant", content: [null, { type: "text", id: "t1", name: "NotATool" }, { type: "tool_use", id: 1, name: "Num" }, { type: "tool_use", id: "t2", name: 5 }, toolUse("t3", "Grep")] },
+        { role: "user", content: [toolResult("t1"), toolResult("t2"), toolResult("t3")] },
+    ]), ["Grep"]);
+    // The result order decides the name order; a later tool_use with the same id wins.
+    assert.deepEqual(names([
+        { role: "assistant", content: [toolUse("t1", "Bash"), toolUse("t2", "Read"), toolUse("t1", "Edit")] },
+        { role: "user", content: [toolResult("t2"), toolResult("t1")] },
+    ]), ["Read", "Edit"]);
+});
+
+test("promptOf: the result is cached per request object", () => {
+    const r = bodyOf([{ role: "user", content: "cached" }]);
+    assert.equal(promptOf(r), promptOf(r));
+    assert.notEqual(promptOf(null), promptOf(null));
+});
+
+test("agent labels: from the dropdown entry, and Subagent (unknown)", () => {
+    const t = buildTimeline([req({}), req({ owner: A }), req({ owner: OWNER_UNKNOWN })]);
+    assert.deepEqual(t.agents.map(a => [a.key, a.n, a.label, a.filterValue]), [
+        [A, 1, "#1 Subagent a43044fd", `agent:${A}`],
+        [OWNER_UNKNOWN, null, "Subagent (unknown)", "unknown-subagent"],
+    ]);
+});
+
+test("columns: a branch that starts on the row where another returns overlaps it (inclusive ends)", () => {
+    const spawnA = req({ toolUses: ["toolu_A"] });
+    const a1 = req({ owner: A });
+    const runA = req({ messages: launched([A]) });
+    const retA = req({ messages: [...launched([A]), handBack(A)], toolUses: ["toolu_B"] });
+    const b1 = req({ owner: B });
+    const runB = req({ messages: [...launched([A]), handBack(A), ...launched([B])] });
+    const retB = req({ messages: [...launched([A]), handBack(A), ...launched([B]), handBack(B)] });
+    const t = buildTimeline([spawnA, a1, runA, retA, b1, runB, retB]);
+    const a = agent(t, A);
+    const b = agent(t, B);
+    assert.equal(a.endRowIndex, b.startRowIndex);
+    assert.deepEqual([a.column, b.column], [1, 2]);
+    assert.equal(t.columns, 3);
+});
+
+test("columns: three overlapping branches take columns 1, 2 and 3; the rows follow their agent", () => {
+    const r = threeParallel();
+    const t = buildTimeline(r.all);
+    assert.deepEqual(t.agents.map(a => [a.agentId, a.column]), [[A, 1], [B, 2], [C, 3]]);
+    assert.equal(t.columns, 4);
+    assert.deepEqual(t.rows.map(row => row.column), t.rows.map(row => row.owner === OWNER_MAIN ? 0 : agent(t, row.owner).column));
+});
+
+test("buildTimeline: input that is not an array, null entries and error rows", () => {
+    assert.deepEqual(buildTimeline(null), { rows: [], agents: [], dividers: [], columns: 1 });
+    assert.deepEqual(buildTimeline("x"), { rows: [], agents: [], dividers: [], columns: 1 });
+    const failed = req({ statusCode: 500 });
+    const noStatus = req({ extra: { statusCode: undefined, error: "boom", inputTokens: "10", model: "" } });
+    const t = buildTimeline([null, failed, noStatus]);
+    assert.deepEqual(t.rows.map(row => [row.status, row.isError, row.model]), [[500, true, "claude-sonnet-5-5"], [null, true, null]]);
+    assert.equal(t.rows[1].tokens.input, 0);
+});
+
+test("stripHarness patterns: String.raw gives the same regex source as the escaped template strings", () => {
+    // The tag lists as in timeline-model.js (HARNESS_ELEMENTS and HARNESS_WRAPPERS).
+    const elements = ["system-reminder", "local-command-caveat", "local-command-stdout", "local-command-stderr", "command-message", "bash-stdout", "bash-stderr"];
+    const wrappers = ["command-name", "command-args", "bash-input"];
+    for (const tag of elements) {
+        assert.equal(new RegExp(String.raw`<${tag}\b[^>]*>[\s\S]*?</${tag}>`, "g").source, new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`, "g").source);
+        assert.equal(new RegExp(String.raw`<${tag}\b[^>]*>[\s\S]*$`).source, new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*$`).source);
+        // Behaviour: the closed element is removed, an unclosed one removes the rest, a longer tag name stays.
+        assert.equal(stripHarness(`keep <${tag} a="1">x\ny</${tag}> this`), "keep this");
+        assert.equal(stripHarness(`keep <${tag}>rest of\ntext`), "keep");
+        assert.equal(stripHarness(`<${tag}x>stays</${tag}x>`), `<${tag}x>stays</${tag}x>`);
+    }
+    for (const tag of wrappers) {
+        assert.equal(new RegExp(String.raw`</?${tag}\b[^>]*>`, "g").source, new RegExp(`</?${tag}\\b[^>]*>`, "g").source);
+        assert.equal(stripHarness(`<${tag}>typed</${tag}>`), "typed");
+    }
+});
+
 test("no chip or tooltip text contains an em dash", () => {
     const r = threeParallel();
     const t = buildTimeline(r.all);

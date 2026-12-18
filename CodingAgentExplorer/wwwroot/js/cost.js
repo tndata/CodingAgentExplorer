@@ -88,7 +88,7 @@ function listSessions(all) {
 
 // Milliseconds since 1970, or +Infinity for a missing or bad timestamp (sorts last).
 function timeOf(ts) {
-    const t = ts ? Date.parse(ts) : NaN;
+    const t = ts ? Date.parse(ts) : Number.NaN;
     return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
 }
 

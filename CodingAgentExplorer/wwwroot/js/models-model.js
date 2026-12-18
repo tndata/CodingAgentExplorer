@@ -117,11 +117,11 @@ export function otherCapabilitiesOf(capabilities) {
 
 // Lifecycle: { stage, deprecatedAt, retiresAt }, dates as YYYY-MM-DD or null.
 export function lifecycleOf(model) {
-    const stage = model && typeof model.lifecycle === "string" && model.lifecycle ? model.lifecycle : null;
+    const stage = typeof model?.lifecycle === "string" && model.lifecycle ? model.lifecycle : null;
     return {
         stage,
-        deprecatedAt: dateOnly(model && model.deprecated_at),
-        retiresAt: dateOnly(model && model.retires_at),
+        deprecatedAt: dateOnly(model?.deprecated_at),
+        retiresAt: dateOnly(model?.retires_at),
     };
 }
 
@@ -207,7 +207,8 @@ export function toggleExpanded(expandedIds, id) {
 }
 
 export function isExpanded(expandedIds, id) {
-    return Boolean(expandedIds && expandedIds.has(id));
+    if (!expandedIds) return false;
+    return Boolean(expandedIds.has(id));
 }
 
 // The empty state, from what the server says (never from the request buffer):
