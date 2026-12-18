@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HookAgent;
 
 // 1. Read all STDIN (Claude Code closes stdin after writing the hook payload)
 var stdinJson = await Console.In.ReadToEndAsync();
@@ -77,10 +78,4 @@ static string? ReadString(JsonObject? obj, string name)
     {
         return null;
     }
-}
-
-// The camelCase JSON options for the dashboard call, created once.
-static class HookJson
-{
-    public static readonly JsonSerializerOptions CamelCase = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 }
