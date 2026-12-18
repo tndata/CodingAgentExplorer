@@ -9,6 +9,7 @@ With Coding Agent Explorer, you can:
 - Track token usage, model selection, and time-to-first-token
 - Follow the conversation as a readable chat-style feed, and filter it to the main thread or one subagent
 - See how a run spreads over agents in the Agent Timeline: the main agent as a spine, each subagent as a branch from its start to its report
+- Compare the current Anthropic models and their key parameters on the Models page: context window, max output, effort levels, thinking modes and lifecycle
 - Capture and inspect MCP tool calls between Claude Code and HTTP-based MCP servers
 - Monitor Claude Code hook events alongside API traffic
 - Switch the dashboard between light and dark themes, with your choice remembered across sessions
@@ -35,7 +36,7 @@ The blog posts walk through what the tool shows, with screenshots:
 
 ## Dashboard
 
-The dashboard offers four views for inspecting your coding agent's activity: HTTP Inspector, Conversation View, Agent Timeline, and MCP Observer.
+The dashboard offers four views for inspecting your coding agent's activity: HTTP Inspector, Conversation View, Agent Timeline, and MCP Observer. A Models page gives an overview of the current Anthropic models.
 
 <img src="docs/images/Coding_Agent_Explorer_Main_Page.png" alt="Coding Agent Explorer - Main Page" width="800">
 
@@ -60,6 +61,17 @@ The Agent Timeline shows how a Claude Code run spreads across the main agent and
 The main agent runs down the left as the spine. Each subagent gets its own branch, from the request that started it to the request where it reported back, so subagents that run in parallel sit side by side. A row shows the prompt where it changes, and otherwise the names of the tools that just ran. Click a dot to open that request in the Conversation View, or a branch to see only that subagent's conversation. The timeline shows what is in the buffer, so click **Clear**, run a prompt, and explore the result.
 
 <img src="docs/images/Agentic-timeline.png" alt="Agent Timeline" width="800">
+
+## Models
+
+The Models page gives an overview of the current Anthropic models and their key parameters, as reported by Anthropic: release date, context window, max output and lifecycle (for example deprecated, with the retirement date). The models are grouped by model line, newest first. Click a model to see its model ID, effort levels, thinking modes and supported features, and hover a feature for a short explanation.
+
+The page fills in when a request for Anthropic's model list passes through the proxy, for example:
+
+- **Claude Desktop** loads the model list by itself when it starts with the proxy as its gateway.
+- **Claude Code CLI:** send one prompt through the proxy, then click **Load model overview**. The button makes one request for the model list with the credentials from your most recent request (an API key or a Claude account sign-in). It stays greyed out until then, because the CLI sends no credentials until the first prompt.
+
+The model list is loaded once and kept in memory until the app stops. **Clear** on the other pages empties the captured traffic but keeps the model list.
 
 ## MCP Observer
 
@@ -149,11 +161,12 @@ Then use Claude Code as you normally would.
 
 Open [https://localhost:5001](https://localhost:5001) in your browser. The app does not open it for you, except when you start it from Visual Studio.
 
-You will see four views and a settings page:
+You will see four views, a Models page and a settings page:
 
 - **HTTP Inspector** - Table view of all proxied requests with headers, bodies, SSE events, and timing details
 - **Conversation View** - Chat-style display showing messages, tool use, and responses, with an agent filter (All, Main thread, one entry per subagent)
 - **Agent Timeline** - Git-graph view of a run: the main agent as a spine, each subagent as a branch from its start to its report (see [Agent Timeline](#agent-timeline))
+- **Models** - Overview of the current Anthropic models and their key parameters (see [Models](#models))
 - **MCP Observer** - Dedicated view for inspecting MCP server traffic (see below)
 - **Settings** - Where the proxy on port 8888 sends requests (see below)
 
@@ -414,7 +427,8 @@ Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` repl
 │   ├── Services/McpRequestStore.cs     # In-memory store for MCP requests
 │   ├── Services/McpProxyConfig.cs      # Holds the configured MCP destination URL
 │   ├── Services/ApiUpstreamConfig.cs   # Where port 8888 forwards to (startup value and Settings override)
-│   ├── Services/DashboardRequestGuard.cs  # Only the dashboard may change the settings endpoints
+│   ├── Services/DashboardRequestGuard.cs  # Only the dashboard (loopback Host, dashboard Origin) may reach the dashboard ports
+│   ├── Services/ListeningPortGuard.cs  # The Host header port must match the port the request arrived on
 │   ├── Proxy/CaptureTransformProvider.cs  # YARP ITransformProvider for request/response capture
 │   ├── Proxy/DynamicProxyConfigProvider.cs # Dynamic YARP config for Claude (8888) and MCP (9999) routes
 │   ├── Hubs/DashboardHub.cs            # SignalR hub for real-time dashboard updates
@@ -423,10 +437,11 @@ Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` repl
 │       ├── inspector/                  # HTTP Inspector view
 │       ├── conversation/               # Conversation view
 │       ├── timeline/                   # Agent Timeline view
+│       ├── models/                     # Models page
 │       ├── mcp/                        # MCP Observer view
 │       ├── settings/                   # Settings page (API upstream)
 │       ├── css/                        # Stylesheets
-│       └── js/                         # Dashboard, conversation and timeline scripts, shared navigation bar
+│       └── js/                         # Dashboard, conversation, timeline and models scripts, shared navigation bar
 └── HookAgent/                          # Single-file CLI tool for Claude Code hooks
 ```
 

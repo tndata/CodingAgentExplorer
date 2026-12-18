@@ -8,6 +8,10 @@ Releases are source only: there are no binary downloads.
 
 ## [Unreleased]
 
+### Added
+
+- **Models page:** an overview of the current Anthropic models and their key parameters.
+
 ## [0.1.0] - 2026-12-18
 
 The first versioned release. It covers everything built so far.

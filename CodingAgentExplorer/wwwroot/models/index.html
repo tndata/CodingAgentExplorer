@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Agent Explorer - Models</title>
+    <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
+    <link rel="stylesheet" href="../css/models.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-row">
+            <nav class="toolbar" data-nav="models"></nav>
+            <script src="../js/nav.js"></script>
+            <div class="status">
+            <span id="summary" title="Models in the stored /v1/models response">0 models</span>
+            <span class="separator">|</span>
+            <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+        </div>
+        </div>
+        <div class="header-row header-title-row">
+            <h1>Models</h1>
+        </div>
+    </header>
+
+    <main>
+        <div id="emptyState" class="models-empty">
+            <p id="emptyText" class="models-connecting">Connecting...</p>
+            <ul id="emptyWays" class="models-ways" hidden></ul>
+            <p id="loadRow" class="models-load" hidden>
+                <button id="loadBtn" class="load-btn" type="button" title="Ask Anthropic for the model list (GET /v1/models) with the credentials from the most recent request through the proxy" disabled>Load model overview</button>
+                <span id="loadStatus" class="models-load-status"></span>
+            </p>
+            <p id="credentialStatus" class="models-status" hidden></p>
+            <p id="loadError" class="models-note models-error" hidden></p>
+        </div>
+        <div id="content" hidden>
+            <p class="models-explain">The key parameters of the current models, as reported by Anthropic.</p>
+            <div class="models-table-wrap">
+                <table class="models-table">
+                    <colgroup>
+                        <col class="col-model">
+                        <col class="col-data">
+                        <col class="col-data">
+                        <col class="col-data">
+                        <col class="col-data">
+                    </colgroup>
+                    <thead>
+                        <tr>
+                            <th title="display_name. Click a model for its id, effort levels, thinking modes and features.">Model</th>
+                            <th title="created_at">Released</th>
+                            <th class="num" title="max_input_tokens">Context window</th>
+                            <th class="num" title="max_tokens">Max output</th>
+                            <th title="lifecycle, retires_at">Lifecycle</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modelRows"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
+    <script type="module" src="../js/models.js"></script>
+</body>
+</html>

@@ -69,6 +69,8 @@
         .card-inspector .card-icon { color: var(--accent); }
         .card-conversation .card-icon { color: var(--purple); }
         .card-timeline .card-icon { color: var(--purple); }
+        .card-cost .card-icon { color: var(--orange); }
+        .card-models .card-icon { color: var(--accent); }
         .card-mcp .card-icon { color: var(--green); }
         .card-settings .card-icon { color: var(--orange); }
         footer {
@@ -110,6 +112,16 @@
             <span class="card-icon">&#x1F500;</span>
             <h2>Agent Timeline</h2>
             <p>Git-graph view of a Claude Code run: the main agent as a spine, each subagent as a branch from its start to its report.</p>
+        </a>
+        <a href="/cost/index.html" class="card card-cost">
+            <span class="card-icon">&#x1F4CA;</span>
+            <h2>Cost</h2>
+            <p>Where the tokens of a session went: context growth, cache resets, subagents and the largest tool results.</p>
+        </a>
+        <a href="/models/index.html" class="card card-models">
+            <span class="card-icon">&#x1F9E0;</span>
+            <h2>Models</h2>
+            <p>What each Claude model can do, from Anthropic's own model list: context window, max output, effort, thinking and lifecycle.</p>
         </a>
         <a href="/mcp/index.html" class="card card-mcp">
             <span class="card-icon">&#x1F50C;</span>

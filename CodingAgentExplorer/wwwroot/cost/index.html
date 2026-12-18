@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Agent Explorer - Cost</title>
+    <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
+    <link rel="stylesheet" href="../css/cost.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-row">
+            <nav class="toolbar" data-nav="cost"></nav>
+            <script src="../js/nav.js"></script>
+            <div class="status">
+            <span id="summary" title="Session message requests in the selected session (count_tokens, prompt suggestions and title requests are left out)">0 requests</span>
+            <span class="separator">|</span>
+            <button id="clearBtn" class="clear-btn">Clear</button>
+            <span class="separator">|</span>
+            <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+        </div>
+        </div>
+        <div class="header-row header-title-row">
+            <h1>Cost</h1>
+            <label class="session-filter" for="sessionSelect" id="sessionFilter" hidden>
+                Session
+                <select id="sessionSelect" title="Show one session from the buffer"></select>
+            </label>
+        </div>
+    </header>
+
+    <main>
+        <p id="emptyState" class="empty-state">Waiting for session requests...</p>
+        <div id="panels" class="cost-panels" hidden>
+            <section class="cost-panel" id="panelTokens">
+                <h2>Where did my tokens go?</h2>
+                <p class="cost-explain">What this session sent, what the model thought, and what came back, in the tokens the API reported.</p>
+                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+            </section>
+            <section class="cost-panel" id="panelContext">
+                <h2>How did my context grow, and when was the cache reset?</h2>
+                <p class="cost-explain">The size of the context in each request, and the points where the cache had to start over.</p>
+                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+            </section>
+            <section class="cost-panel" id="panelSubagents">
+                <h2>What did delegating to subagents do?</h2>
+                <p class="cost-explain">How the work and the tokens were split between the main thread and its subagents.</p>
+                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+            </section>
+            <section class="cost-panel" id="panelToolResults">
+                <h2>What filled up my context?</h2>
+                <p class="cost-explain">The largest tool results, and how many later requests carried them along.</p>
+                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+            </section>
+            <section class="cost-panel" id="panelSettings">
+                <h2>Which settings shaped this session?</h2>
+                <p class="cost-explain">The model, effort, thinking, cache and tools, as sent in the requests.</p>
+                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+            </section>
+        </div>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
+    <script type="module" src="../js/cost.js"></script>
+</body>
+</html>

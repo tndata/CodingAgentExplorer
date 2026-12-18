@@ -10,6 +10,8 @@
         { id: "inspector", href: "/inspector/index.html", label: "Inspector" },
         { id: "conversation", href: "/conversation/index.html", label: "Conversation" },
         { id: "timeline", href: "/timeline/index.html", label: "Agent Timeline" },
+        { id: "cost", href: "/cost/index.html", label: "Cost" },
+        { id: "models", href: "/models/index.html", label: "Models" },
         { id: "mcp", href: "/mcp/index.html", label: "MCP Observer" },
         { id: "settings", href: "/settings/index.html", label: "Settings" },
     ];

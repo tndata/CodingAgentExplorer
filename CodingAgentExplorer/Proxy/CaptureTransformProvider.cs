@@ -58,6 +58,7 @@ public class CaptureTransformProvider : ITransformProvider
             RequestBody = body
         };
 
+        RememberCredential(httpContext);
         CopyHeadersWithRedaction(request.Headers, proxiedRequest.RequestHeaders);
 
         // Parse request body for metadata
@@ -81,6 +82,22 @@ public class CaptureTransformProvider : ITransformProvider
 
         httpContext.Items["ProxiedRequest"] = proxiedRequest;
         httpContext.Items["Stopwatch"] = Stopwatch.StartNew();
+    }
+
+    // Before the captured copy is redacted: keep the credential of an API request (port 8888 only, never
+    // the MCP proxy's tokens) in memory for the Models page's "Load model overview" button. Only the fact
+    // that one is held is sent to the pages.
+    internal static void RememberCredential(HttpContext httpContext)
+    {
+        if (httpContext.Connection.LocalPort != 8888)
+            return;
+
+        var credentials = httpContext.RequestServices.GetRequiredService<ForwardedCredentials>();
+        if (!credentials.Remember(httpContext.Request.Headers))
+            return;
+
+        var hubContext = httpContext.RequestServices.GetRequiredService<IHubContext<DashboardHub>>();
+        _ = hubContext.Clients.All.SendAsync(DashboardHub.CredentialStateMessage, DashboardHub.CredentialState(true));
     }
 
     internal const string Redacted = "[REDACTED]";
@@ -172,6 +189,11 @@ public class CaptureTransformProvider : ITransformProvider
             var store = httpContext.RequestServices.GetRequiredService<RequestStore>();
             store.Add(proxiedRequest);
             _ = hubContext.Clients.All.SendAsync("NewRequest", proxiedRequest);
+
+            // A successful GET /v1/models also updates the model list, kept apart from the buffer.
+            var modelSpecs = httpContext.RequestServices.GetRequiredService<ModelSpecsStore>();
+            if (modelSpecs.TryUpdate(proxiedRequest))
+                _ = hubContext.Clients.All.SendAsync(DashboardHub.ModelSpecsMessage, modelSpecs.Current);
         }
     }
 

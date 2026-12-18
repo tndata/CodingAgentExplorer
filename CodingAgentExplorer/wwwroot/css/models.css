@@ -1,0 +1,343 @@
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.separator {
+    color: var(--border);
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px 40px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---------- Empty states ---------- */
+
+.models-empty {
+    color: var(--text-secondary);
+    text-align: center;
+    margin: 40px auto 0;
+    max-width: 640px;
+    font-size: 14px;
+}
+
+.models-ways {
+    text-align: left;
+    margin: 10px auto 0;
+    padding-left: 22px;
+    max-width: 560px;
+}
+
+.models-ways li {
+    margin-bottom: 6px;
+}
+
+.models-ways strong {
+    color: var(--text);
+}
+
+/* The quiet line shown until the server has reported its state. */
+.models-connecting {
+    font-size: 13px;
+    opacity: 0.7;
+}
+
+.models-load {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: center;
+}
+
+.load-btn {
+    background: var(--accent-subtle);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+    padding: 5px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.load-btn:hover:not(:disabled) {
+    background: var(--accent-muted);
+}
+
+.load-btn:disabled {
+    background: var(--bg-tertiary);
+    border-color: var(--border);
+    color: var(--text-secondary);
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.models-load-status {
+    font-size: 12px;
+    font-style: italic;
+}
+
+/* The quiet line under the button: waiting for a request, or ready to load. */
+.models-status {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.models-error {
+    margin-top: 12px;
+    text-align: left;
+}
+
+/* ---------- Table ---------- */
+
+.models-explain {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.models-explain code {
+    font-size: 12px;
+}
+
+.models-note {
+    background: var(--orange-subtle);
+    border: 1px solid var(--orange-border);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 13px;
+    margin-bottom: 10px;
+    display: inline-block;
+}
+
+.models-table-wrap {
+    overflow-x: auto;
+}
+
+.models-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+    /* Fixed layout: the four data columns get the same width and Model takes the rest, so the
+       gaps between Released, Context window, Max output and Lifecycle are even. Below the
+       min-width the table scrolls sideways inside .models-table-wrap instead of squeezing Model. */
+    table-layout: fixed;
+    min-width: 760px;
+}
+
+.models-table col.col-data {
+    width: 9.5rem;
+}
+
+.models-table th,
+.models-table td {
+    text-align: left;
+    vertical-align: top;
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.models-table th {
+    position: sticky;
+    top: 0;
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-weight: 600;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* All four data columns are right-aligned, headers included: with equal widths the gap between two
+   columns is then the column width minus the text, so the gaps come out about even. */
+.models-table thead th:not(:first-child),
+.models-table td.date,
+.models-table td.lifecycle-cell {
+    text-align: right;
+}
+
+.models-table .num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.models-table tr.not-active .model-name {
+    color: var(--text-secondary);
+}
+
+.model-name {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* The model id, first line of the expanded detail. */
+.model-id {
+    color: var(--text);
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: nowrap;
+}
+
+.muted {
+    color: var(--text-secondary);
+}
+
+.chip {
+    display: inline-block;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 6px;
+    margin: 0 4px 3px 0;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.chip[title] {
+    cursor: help;
+}
+
+/* Tooltip text for screen readers: read aloud, not shown (the native title shows it on hover). */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.lifecycle {
+    font-weight: 600;
+}
+
+.lifecycle-active {
+    color: var(--green);
+}
+
+.lifecycle-other {
+    color: var(--orange);
+}
+
+.lifecycle-date {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.models-table .date {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Line groups ---------- */
+
+.models-table tr.group-row th {
+    position: static;
+    background: var(--bg-tertiary);
+    color: var(--text);
+    font-size: 13px;
+    padding: 6px 10px;
+}
+
+/* ---------- Expandable model rows ---------- */
+
+.models-table tr.model-row {
+    cursor: pointer;
+}
+
+.models-table tr.model-row:hover td {
+    background: var(--bg-secondary);
+}
+
+.models-table tr.model-row.expanded td {
+    border-bottom-color: transparent;
+}
+
+.model-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+
+.model-toggle:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.model-toggle .arrow {
+    font-size: 10px;
+    margin-right: 6px;
+    color: var(--text-secondary);
+    transition: transform 0.2s;
+}
+
+.model-toggle[aria-expanded="true"] .arrow {
+    transform: rotate(90deg);
+}
+
+.models-table tr.detail-row td {
+    padding: 0 10px 10px 26px;
+}
+
+.model-detail {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 12px;
+}
+
+.detail-groups {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 14px;
+    align-items: baseline;
+}
+
+.detail-groups dt {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: help;
+}
+

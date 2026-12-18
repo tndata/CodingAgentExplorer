@@ -30,6 +30,9 @@ builder.Services.AddSingleton<HookEventStore>();
 builder.Services.AddSingleton<McpProxyConfig>();
 builder.Services.AddSingleton<ApiUpstreamConfig>();
 builder.Services.AddSingleton<McpRequestStore>();
+builder.Services.AddSingleton<ModelSpecsStore>();
+builder.Services.AddSingleton<ForwardedCredentials>();
+builder.Services.AddSingleton<ModelListLoader>();
 builder.Services.AddSingleton<ITransformProvider, CaptureTransformProvider>();
 builder.Services.AddSignalR()
     .AddJsonProtocol(options =>
