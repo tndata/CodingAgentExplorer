@@ -33,6 +33,33 @@
         </div>
     </main>
 
+    <!-- The empty state with the sample prompts. timeline.js clones it while the timeline has no rows. -->
+    <template id="emptyTemplate">
+        <div class="tl-empty">
+            <p class="empty-state">Waiting for session requests...</p>
+            <h2 class="tl-samples-title">Try a sample prompt</h2>
+            <p class="tl-samples-intro">Copy a prompt, paste it into Claude Code running through the proxy, and watch the timeline fill in.</p>
+            <div class="tl-samples">
+                <section class="tl-sample">
+                    <h3>A small debate</h3>
+                    <pre class="tl-sample-prompt" tabindex="0">Run a small debate. Start 3 subagents in parallel, in one message. Each one argues, in under 100 words and without using any tools, for one answer to "tabs or spaces?": one for tabs, one for spaces, one for "let the formatter decide". When all three are done, start one more subagent as the judge: give it the three arguments and let it pick a winner with a one-line reason. Finally, tell me the winner.</pre>
+                    <div class="tl-sample-actions">
+                        <button type="button" class="tl-sample-copy" aria-label="Copy prompt: A small debate">Copy prompt</button>
+                        <span class="tl-sr-only" aria-live="polite"></span>
+                    </div>
+                </section>
+                <section class="tl-sample">
+                    <h3>Explore this folder</h3>
+                    <pre class="tl-sample-prompt" tabindex="0">Explore the current folder with 4 Explore subagents, started in parallel, in one message, one per question: (1) which file types are here and roughly how many of each, (2) the top-level folders and what each one is for, (3) what this project is about, from any README or docs, (4) up to 5 TODO or FIXME comments. Use only the built-in file tools (Glob, Grep, Read): no shell commands and no edits. Skip dependency and build output folders. Wait for all four, then combine their answers into a short summary.</pre>
+                    <div class="tl-sample-actions">
+                        <button type="button" class="tl-sample-copy" aria-label="Copy prompt: Explore this folder">Copy prompt</button>
+                        <span class="tl-sr-only" aria-live="polite"></span>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </template>
+
     <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
     <script type="module" src="../js/timeline.js"></script>
 </body>

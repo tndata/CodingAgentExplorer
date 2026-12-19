@@ -24,6 +24,7 @@ let stickToBottom = true;
 const scroller = document.getElementById("timelineScroll");
 const container = document.getElementById("timeline");
 const summary = document.getElementById("summary");
+const emptyTemplate = document.getElementById("emptyTemplate");
 
 connection.on("History", (history) => {
     requests = Array.isArray(history) ? history : [];
@@ -52,6 +53,15 @@ scroller.addEventListener("scroll", () => {
     stickToBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 40;
 });
 
+// The sample prompts' Copy buttons (one listener, so it also covers clones made after Clear).
+container.addEventListener("click", (e) => {
+    const btn = e.target.closest(".tl-sample-copy");
+    if (btn) copySamplePrompt(btn);
+});
+
+// Show the empty state with the sample prompts at once, also when the hub cannot connect.
+render();
+
 try {
     await connection.start();
 } catch (err) {
@@ -64,7 +74,9 @@ function render() {
     const model = buildTimeline(requests);
     updateSummary(model);
     if (model.rows.length === 0) {
-        container.replaceChildren(emptyState());
+        // Keep the cards in place while the page stays empty (count_tokens and side requests also
+        // trigger a render), so a text selection or the "Copied!" feedback is not lost.
+        if (!container.querySelector(":scope > .tl-empty")) container.replaceChildren(emptyState());
         return;
     }
 
@@ -99,11 +111,53 @@ function render() {
     }
 }
 
+// The empty state: "Waiting for session requests..." and the sample prompt cards, cloned from the
+// <template> in index.html (the prompt texts live there).
 function emptyState() {
-    const p = document.createElement("p");
-    p.className = "empty-state";
-    p.textContent = "Waiting for session requests...";
-    return p;
+    return emptyTemplate.content.cloneNode(true);
+}
+
+// Copy a sample prompt. The Clipboard API needs a secure context (https, or http://localhost) and
+// permission; without it, select the prompt text and ask the user to press Ctrl+C (Cmd+C on macOS).
+async function copySamplePrompt(btn) {
+    const card = btn.closest(".tl-sample");
+    const pre = card.querySelector(".tl-sample-prompt");
+    const status = card.querySelector("[aria-live]");
+    try {
+        if (!navigator.clipboard?.writeText) throw new Error("The clipboard is not available");
+        await navigator.clipboard.writeText(pre.textContent.trim());
+        showCopyFeedback(btn, status, "Copied!", true, 1500);
+    } catch (err) {
+        console.warn("Copy failed, selecting the prompt text instead:", err);
+        selectText(pre);
+        showCopyFeedback(btn, status, `Press ${isMac() ? "Cmd" : "Ctrl"}+C to copy`, false, 4000);
+    }
+}
+
+function showCopyFeedback(btn, status, text, copied, ms) {
+    clearTimeout(btn.resetTimer);
+    btn.textContent = text;
+    btn.classList.toggle("copied", copied);
+    status.textContent = text;
+    btn.resetTimer = setTimeout(() => {
+        btn.textContent = "Copy prompt";
+        btn.classList.remove("copied");
+        status.textContent = "";
+    }, ms);
+}
+
+function selectText(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const selection = globalThis.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    node.focus({ preventScroll: true });
+}
+
+function isMac() {
+    const platform = navigator.userAgentData?.platform ?? navigator.platform ?? "";
+    return /mac/i.test(platform);
 }
 
 function updateSummary(model) {

@@ -1189,6 +1189,10 @@ function copyExchangeJson(req, btn) {
 
     const json = JSON.stringify({ request: requestBody, response: responseBody }, null, 2);
 
+    if (!navigator.clipboard?.writeText) {
+        console.error("Copy failed: the clipboard is not available (it needs https or http://localhost).");
+        return;
+    }
     navigator.clipboard.writeText(json).then(() => {
         btn.textContent = "Copied!";
         btn.classList.add("copied");

@@ -11,6 +11,7 @@ Releases are source only: there are no binary downloads.
 ### Added
 
 - **Models page:** an overview of the current Anthropic models and their key parameters.
+- **Agent Timeline:** two sample prompts on the empty page, each with a Copy button, to show subagents in action in one go.
 
 ## [0.1.0] - 2026-12-18
 

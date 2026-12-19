@@ -133,6 +133,10 @@ document.getElementById("copyJsonBtn").addEventListener("click", () => {
 
     const json = JSON.stringify({ request: requestBody, response: responseBody }, null, 2);
 
+    if (!navigator.clipboard?.writeText) {
+        console.error("Copy failed: the clipboard is not available (it needs https or http://localhost).");
+        return;
+    }
     navigator.clipboard.writeText(json).then(() => {
         const btn = document.getElementById("copyJsonBtn");
         btn.textContent = "Copied!";
@@ -189,6 +193,10 @@ function resetCopyButton(btn) {
 function onCopyButtonClick(btn) {
     const pre = btn.closest(".detail-section").querySelector("pre");
     if (!pre) return;
+    if (!navigator.clipboard?.writeText) {
+        console.error("Copy failed: the clipboard is not available (it needs https or http://localhost).");
+        return;
+    }
     navigator.clipboard.writeText(pre.textContent).then(() => {
         btn.textContent = "Copied!";
         btn.classList.add("copied");

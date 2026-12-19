@@ -205,3 +205,98 @@ main {
 .tl-dot.tl-dot-error {
     fill: var(--red);
 }
+
+/* ---------- Empty state with the sample prompts ---------- */
+
+.tl-empty {
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+.tl-samples-title {
+    margin-top: 32px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.tl-samples-intro {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    text-align: center;
+}
+
+.tl-samples {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.tl-sample {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.tl-sample h3 {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.tl-sample-prompt {
+    flex: 1;
+    padding: 10px 12px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+.tl-sample-prompt:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+/* Styled like .section-copy-btn on the dashboard. */
+.tl-sample-copy {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.tl-sample-copy:hover {
+    background: var(--accent);
+    color: var(--text);
+    border-color: var(--accent);
+}
+
+.tl-sample-copy.copied {
+    background: var(--green);
+    color: var(--bg);
+    border-color: var(--green);
+}
+
+/* Read by screen readers only (the aria-live copy status). */
+.tl-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
