@@ -12,6 +12,7 @@ Releases are source only: there are no binary downloads.
 
 - **Models page:** an overview of the current Anthropic models and their key parameters.
 - **Agent Timeline:** two sample prompts on the empty page, each with a Copy button, to show subagents in action in one go.
+- **Cost page:** where the tokens of one session went. The first panel shows the session totals (input split into cache read, cache write and uncached, output, thinking when the API reports it, cache hit rate) with a plain-words tooltip on every figure, what caching saved as a percentage, a diagram of one request through the API and its cache with the cache breakpoint, and the most expensive prompts with their largest request. The second panel shows one bar per main-thread request (cache read, cache write, uncached), where each prompt starts, and where the cache was reset (model changed, or cause unknown). More panels follow.
 
 ## [0.1.0] - 2026-12-18
 

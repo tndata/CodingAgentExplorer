@@ -15,12 +15,12 @@
             <nav class="toolbar" data-nav="cost"></nav>
             <script src="../js/nav.js"></script>
             <div class="status">
-            <span id="summary" title="Session message requests in the selected session (count_tokens, prompt suggestions and title requests are left out)">0 requests</span>
-            <span class="separator">|</span>
-            <button id="clearBtn" class="clear-btn">Clear</button>
-            <span class="separator">|</span>
-            <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
-        </div>
+                <span id="summary" title="Session message requests in the selected session (count_tokens, prompt suggestions and title requests are left out)">0 requests</span>
+                <span class="separator">|</span>
+                <button id="clearBtn" class="clear-btn">Clear</button>
+                <span class="separator">|</span>
+                <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+            </div>
         </div>
         <div class="header-row header-title-row">
             <h1>Cost</h1>
@@ -37,12 +37,12 @@
             <section class="cost-panel" id="panelTokens">
                 <h2>Where did my tokens go?</h2>
                 <p class="cost-explain">What this session sent, what the model thought, and what came back, in the tokens the API reported.</p>
-                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+                <div class="cost-panel-body" id="tokensBody"></div>
             </section>
             <section class="cost-panel" id="panelContext">
-                <h2>How did my context grow, and when was the cache reset?</h2>
-                <p class="cost-explain">The size of the context in each request, and the points where the cache had to start over.</p>
-                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
+                <h2>How did my main context grow?</h2>
+                <p class="cost-explain">Each bar is one request, as tall as everything it sent, coloured by how much came from the cache.</p>
+                <div class="cost-panel-body" id="contextBody"></div>
             </section>
             <section class="cost-panel" id="panelSubagents">
                 <h2>What did delegating to subagents do?</h2>

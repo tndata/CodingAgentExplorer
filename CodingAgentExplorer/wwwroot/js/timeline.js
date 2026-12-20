@@ -56,7 +56,7 @@ scroller.addEventListener("scroll", () => {
 // The sample prompts' Copy buttons (one listener, so it also covers clones made after Clear).
 container.addEventListener("click", (e) => {
     const btn = e.target.closest(".tl-sample-copy");
-    if (btn) copySamplePrompt(btn);
+    if (btn) void copySamplePrompt(btn);
 });
 
 // Show the empty state with the sample prompts at once, also when the hub cannot connect.
@@ -152,7 +152,6 @@ function selectText(node) {
     const selection = globalThis.getSelection();
     selection.removeAllRanges();
     selection.addRange(range);
-    node.focus({ preventScroll: true });
 }
 
 function isMac() {

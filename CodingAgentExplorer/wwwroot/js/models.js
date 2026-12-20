@@ -47,7 +47,7 @@ connection.on("CredentialState", (state) => {
 });
 
 // No Clear button: the Models page is a load-once page; Clear on the other pages empties the
-// request buffer and keeps the model list (Tore, 2026-12-18).
+// request buffer and keeps the model list.
 
 // One click, one GET /v1/models?limit=1000 on the server. The hub method takes no arguments.
 loadBtn.addEventListener("click", async () => {

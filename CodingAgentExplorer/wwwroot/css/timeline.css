@@ -262,11 +262,6 @@ main {
     user-select: text;
 }
 
-.tl-sample-prompt:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-}
-
 /* Styled like .section-copy-btn on the dashboard. */
 .tl-sample-copy {
     background: var(--bg-tertiary);
