@@ -444,6 +444,83 @@ test("requests before the first prompt in the buffer go into an unnumbered group
     assert.equal(prompts[0].text, null);
 });
 
+// The requests of a session where the same text is sent again and again, one prompt id per entry
+// (null for a request without the header).
+function samePromptSession(promptIds, text = "Here is the same long text") {
+    const messages = [];
+    return promptIds.map((promptId, i) => {
+        messages.push(userText(text));
+        const r = withPromptId(req({ messages, usage: { input: 5000, cacheWrite: 0, cacheRead: i * 5000, output: 10 } }), promptId);
+        messages.push({ role: "assistant", content: [{ type: "text", text: "Noted." }] });
+        return r;
+    });
+}
+
+function withPromptId(r, promptId) {
+    if (promptId) r.requestHeaders["x-claude-code-prompt-id"] = promptId;
+    return r;
+}
+
+function promptNumbersOf(list) {
+    return contextChartOf(listSessions(list)[0].requests).bars.map(b => b.promptNumber);
+}
+
+test("the same text with a new prompt id is a new prompt, in the chart and in the prompts list", () => {
+    const s = summarizeSession(listSessions(samePromptSession(["p1", "p2", "p3", "p4", "p5"]))[0]);
+    assert.deepEqual(s.context.bars.map(b => b.promptNumber), [1, 2, 3, 4, 5]);
+    assert.ok(s.context.bars.every(b => b.promptStart));
+    assert.equal(s.promptCount, 5);
+    assert.deepEqual(s.topPrompts.map(p => p.number), [5, 4, 3, 2, 1]); // the largest first
+    assert.ok(s.topPrompts.every(p => p.requestCount === 1));
+});
+
+test("several requests with the same prompt id are one prompt, also when text arrives with a tool result", () => {
+    const list = realisticSession();
+    list.forEach((r, i) => withPromptId(r, i < 3 ? "p1" : "p2"));
+    assert.deepEqual(promptNumbersOf(list), [1, 1, 1, 2]);
+    const m = [userText("Use the skill"), ...toolTurn("toolu_1", "Loading")];
+    m.at(-1).content.push({ type: "text", text: "Instructions of the skill" });
+    const skill = [withPromptId(req({ messages: [m[0]] }), "p1"), withPromptId(req({ messages: m }), "p1")];
+    assert.deepEqual(promptNumbersOf(skill), [1, 1]);
+});
+
+test("without a prompt id the text decides: the same text is one prompt, new text starts one", () => {
+    const list = samePromptSession([null, null, null]);
+    list.push(req({ messages: [userText("Something else")] }));
+    assert.deepEqual(promptNumbersOf(list), [1, 1, 1, 2]);
+});
+
+test("a new prompt id on text the user did not type does not start a prompt", () => {
+    const typed = [userText("Start the agents"), { role: "assistant", content: "Started." }];
+    const task = `<task-notification>\n<task-id>${SUB_A}</task-id>\n</task-notification>`;
+    const later = [
+        [...typed, userText(`Another Claude session sent a message:\n<agent-message from="${SUB_A}">\nReport.\n</agent-message>`)],
+        [...typed, userText(task)],
+        // As a system message: the last user message is still the typed prompt, already answered.
+        [...typed, { role: "system", content: [{ type: "text", text: `[SYSTEM NOTIFICATION - NOT USER INPUT]\n${task}` }] }],
+        [...typed, ...toolTurn("toolu_1", "result")],
+    ];
+    const list = [typed.slice(0, 1), ...later].map((messages, i) => withPromptId(req({ messages }), `p${i + 1}`));
+    assert.deepEqual(promptNumbersOf(list), [1, 1, 1, 1, 1]);
+});
+
+test("the same prompt sent again starts a prompt with a system message after it, and after a notification", () => {
+    const first = [userText("Go on")];
+    const answered = [...first, { role: "assistant", content: "Done." }];
+    const note = { role: "system", content: "Environment note" };
+    const list = [first, [...answered, note], [...answered, note, userText("Go on"), note]]
+        .map((messages, i) => withPromptId(req({ messages }), `p${i + 1}`));
+    assert.deepEqual(promptNumbersOf(list), [1, 1, 2]);
+});
+
+test("title and suggestion requests without a prompt id do not start a prompt between two equal prompts", () => {
+    const [a, b] = samePromptSession(["p1", "p2"]);
+    const side = req({ messages: [userText("[SUGGESTION MODE: Suggest what the user might type next.]")] });
+    const title = req({ messages: [userText("Name this session")] });
+    title.requestHeaders["x-claude-code-request-class"] = "auxiliary";
+    assert.deepEqual(promptNumbersOf([a, side, title, b]), [1, 2]);
+});
+
 test("top prompts: most expensive first, total input + output, subagents included, largest request", () => {
     const list = realisticSession();
     const s = summarizeSession(listSessions(list)[0]);

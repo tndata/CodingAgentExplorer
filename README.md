@@ -73,6 +73,15 @@ The page fills in when a request for Anthropic's model list passes through the p
 
 The model list is loaded once and kept in memory until the app stops. **Clear** on the other pages empties the captured traffic but keeps the model list.
 
+## Token lab
+
+The Token lab has two small tools for trying things out:
+
+- **Characters per token:** counts the same text with every model in the model list, and shows the tokens, the characters per token and the difference from the lowest. Counting is free. The figures are approximate.
+- **Effort levels:** sends one prompt to a Sonnet, Opus or Haiku model, once per effort level, and shows the thinking tokens, the answer tokens, the time and the answers side by side. **This costs real tokens**, up to 32,000 output tokens per level. **Stop** cancels the running request and the levels that are left.
+
+Send one prompt through the proxy first. The page then sends its requests straight to your API upstream with the credentials from your most recent request. They do not appear in the other views.
+
 ## MCP Observer
 
 The MCP Observer acts as a proxy between Claude Code and any HTTP-based MCP server. Configure the destination URL and all MCP traffic is captured and displayed in real time. Read more in [Visualizing Claude Code MCP Requests with Coding Agent Explorer](https://nestenius.se/ai/visualizing-claude-code-mcp-requests-with-coding-agent-explorer/).
@@ -161,12 +170,13 @@ Then use Claude Code as you normally would.
 
 Open [https://localhost:5001](https://localhost:5001) in your browser. The app does not open it for you, except when you start it from Visual Studio.
 
-You will see four views, a Models page and a settings page:
+You will see four views, a Models page, a Token lab page and a settings page:
 
 - **HTTP Inspector** - Table view of all proxied requests with headers, bodies, SSE events, and timing details
 - **Conversation View** - Chat-style display showing messages, tool use, and responses, with an agent filter (All, Main thread, one entry per subagent)
 - **Agent Timeline** - Git-graph view of a run: the main agent as a spine, each subagent as a branch from its start to its report (see [Agent Timeline](#agent-timeline))
 - **Models** - Overview of the current Anthropic models and their key parameters (see [Models](#models))
+- **Token lab** - Count one text on every model, and run one prompt at every effort level (see [Token lab](#token-lab))
 - **MCP Observer** - Dedicated view for inspecting MCP server traffic (see below)
 - **Settings** - Where the proxy on port 8888 sends requests (see below)
 
@@ -438,6 +448,7 @@ Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` repl
 │       ├── conversation/               # Conversation view
 │       ├── timeline/                   # Agent Timeline view
 │       ├── models/                     # Models page
+│       ├── token-lab/                  # Token lab page
 │       ├── mcp/                        # MCP Observer view
 │       ├── settings/                   # Settings page (API upstream)
 │       ├── css/                        # Stylesheets
@@ -456,6 +467,7 @@ Coding Agent Explorer is a proxy, so it sees everything Claude Code sends and re
 - Request data is stored in memory only (max 1000 requests, no persistence)
 - Only those five headers are redacted, and only in the copy the dashboard shows; the traffic itself passes through unchanged. Request and response bodies, URLs with their query strings, and any other headers (for example a custom token header for an MCP server) are kept as they are.
 - The app writes no captured data to disk and sends no telemetry. Traffic goes only to the upstream you configure, and to the dashboard on localhost.
+- The app sends requests of its own only when you click a button: the model list on the Models and Token lab pages, and the two tools on the Token lab page. They use the credentials from your most recent request, which are held in memory and never sent to the browser.
 
 **Why there are no prebuilt downloads.** This is on purpose. A tool that sits between you and the API and sees your keys and prompts is one you should build from source yourself, and read the code first if you want to.
 

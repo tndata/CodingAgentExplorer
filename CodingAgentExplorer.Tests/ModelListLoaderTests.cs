@@ -410,7 +410,8 @@ public class DashboardHubCredentialTests
         var hubContext = new RecordingHubContext();
         var loader = new ModelListLoader(new ApiUpstreamConfig(null, null), creds, store, specs, hubContext,
             new FakeUpstream(_ => throw new InvalidOperationException("no network in tests")));
-        var hub = new DashboardHub(store, new HookEventStore(), new McpRequestStore(), new McpProxyConfig(), specs, creds, loader);
+        var hub = new DashboardHub(store, new HookEventStore(), new McpRequestStore(), new McpProxyConfig(), specs, creds, loader,
+            new TokenLab(new ApiUpstreamConfig(null, null), creds, specs));
         var clients = new RecordingClients();
         hub.Clients = clients;
         return (hub, clients, creds);
@@ -461,7 +462,8 @@ public class DashboardHubCredentialTests
         var specs = new ModelSpecsStore();
         var loader = new ModelListLoader(new ApiUpstreamConfig(null, null), creds, store, specs, new RecordingHubContext(),
             new FakeUpstream(_ => throw new InvalidOperationException("no network in tests")));
-        var hub = new DashboardHub(store, new HookEventStore(), new McpRequestStore(), new McpProxyConfig(), specs, creds, loader);
+        var hub = new DashboardHub(store, new HookEventStore(), new McpRequestStore(), new McpProxyConfig(), specs, creds, loader,
+            new TokenLab(new ApiUpstreamConfig(null, null), creds, specs));
         var clients = new RecordingClients();
         hub.Clients = clients;
 
@@ -500,7 +502,7 @@ internal sealed class FakeUpstream(Func<HttpRequestMessage, HttpResponseMessage>
     {
         var headers = request.Headers.ToDictionary(h => h.Key, h => string.Join(", ", h.Value));
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        Requests.Add(new Seen(request.Method.Method, request.RequestUri!.ToString(), headers, body));
+        lock (Requests) Requests.Add(new Seen(request.Method.Method, request.RequestUri!.ToString(), headers, body));
         return respond(request);
     }
 }

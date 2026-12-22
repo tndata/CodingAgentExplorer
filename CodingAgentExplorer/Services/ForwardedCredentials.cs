@@ -2,8 +2,8 @@ namespace CodingAgentExplorer.Services;
 
 /// <summary>
 /// Holds, in memory only, the credential and the Anthropic version headers from the most recent request
-/// forwarded on the API proxy port (8888), so the Models page can ask for the model list with the
-/// current session's credentials ("Load model overview").
+/// forwarded on the API proxy port (8888), so the Models page can ask for the model list ("Load model overview")
+/// and the Token lab page can send its test requests with the current session's credentials.
 /// The values are copied before the captured copy is redacted, and they never go into the request buffer,
 /// a log or a SignalR message: the only public fact is <see cref="IsHeld"/>. Clear does not remove them;
 /// they are forgotten when the proxy stops. Nothing is written to disk.
@@ -46,7 +46,7 @@ public sealed class ForwardedCredentials
         }
     }
 
-    /// <summary>The held values for the one outbound model list call, or null when nothing is held.</summary>
+    /// <summary>The held values for the app's own outbound calls, or null when nothing is held.</summary>
     internal Snapshot? Current
     {
         get { lock (_lock) return _latest; }
@@ -65,6 +65,15 @@ public sealed class ForwardedCredentials
     internal sealed record Snapshot(string? ApiKey, string? Authorization, string? Version, string? Beta)
     {
         public override string ToString() => "[credential held in memory, not shown]";
+
+        /// <summary>Adds the held headers, and only those, to one of the app's own requests to the API upstream.</summary>
+        internal void AddTo(System.Net.Http.Headers.HttpRequestHeaders headers)
+        {
+            if (ApiKey is not null) headers.TryAddWithoutValidation(ApiKeyHeader, ApiKey);
+            if (Authorization is not null) headers.TryAddWithoutValidation(AuthorizationHeader, Authorization);
+            if (Version is not null) headers.TryAddWithoutValidation(VersionHeader, Version);
+            if (Beta is not null) headers.TryAddWithoutValidation(BetaHeader, Beta);
+        }
 
         /// <summary>The secret parts to scrub from anything shown: the key, the full header and a bearer token.</summary>
         internal IEnumerable<string> Secrets()

@@ -33,8 +33,10 @@ builder.Services.AddSingleton<McpRequestStore>();
 builder.Services.AddSingleton<ModelSpecsStore>();
 builder.Services.AddSingleton<ForwardedCredentials>();
 builder.Services.AddSingleton<ModelListLoader>();
+builder.Services.AddSingleton<TokenLab>();
 builder.Services.AddSingleton<ITransformProvider, CaptureTransformProvider>();
-builder.Services.AddSignalR()
+// The default limit for a message from the browser is 32 KB; a text pasted on the Token lab page can be larger.
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 2 * 1024 * 1024)
     .AddJsonProtocol(options =>
     {
         options.PayloadSerializerOptions.PropertyNamingPolicy =

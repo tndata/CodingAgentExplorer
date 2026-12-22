@@ -9,7 +9,7 @@ internal class DashboardHub : Hub
     internal const string ModelSpecsMessage = "ModelSpecs";
 
     // Whether the server holds a credential from a forwarded request: { held: true/false }, never the
-    // credential itself. Sent on connect and when it changes. Enables "Load model overview" on the Models page.
+    // credential itself. Sent on connect and when it changes. Enables "Load model overview" on the Models page and the Token lab.
     internal const string CredentialStateMessage = "CredentialState";
 
     internal static object CredentialState(bool held) => new { held };
@@ -21,11 +21,13 @@ internal class DashboardHub : Hub
     private readonly ModelSpecsStore _modelSpecs;
     private readonly ForwardedCredentials _credentials;
     private readonly ModelListLoader _modelListLoader;
+    private readonly TokenLab _tokenLab;
 
     public DashboardHub(RequestStore store, HookEventStore hookStore,
         McpRequestStore mcpStore, McpProxyConfig mcpConfig, ModelSpecsStore modelSpecs,
-        ForwardedCredentials credentials, ModelListLoader modelListLoader)
+        ForwardedCredentials credentials, ModelListLoader modelListLoader, TokenLab tokenLab)
     {
+        _tokenLab = tokenLab;
         _credentials = credentials;
         _modelListLoader = modelListLoader;
         _store = store;
@@ -60,6 +62,15 @@ internal class DashboardHub : Hub
     // Takes no arguments, so nothing from the browser reaches the outbound call. The credential and the
     // model list survive Clear (neither is buffer data).
     public Task<ModelListLoadResult> LoadModelOverview() => _modelListLoader.LoadAsync();
+
+    // The Token lab's two tools. Both are streams: results go only to the page that asked, one by one, and a
+    // cancelled stream (Stop, or the page closing) cancels the outbound requests. The page supplies only a
+    // text and a model id, which must be in the stored model list.
+    public IAsyncEnumerable<TokenCountEvent> CountTokens(string? text, CancellationToken cancellationToken) =>
+        _tokenLab.CountAsync(text, cancellationToken);
+
+    public IAsyncEnumerable<EffortEvent> RunEffortLevels(string? model, string? prompt, CancellationToken cancellationToken) =>
+        _tokenLab.RunEffortAsync(model, prompt, cancellationToken);
 
     public async Task ClearMcp()
     {

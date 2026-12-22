@@ -8,7 +8,7 @@
 // Token numbers come from the shared token helper (tokens.js): exact tokens as the API reported them,
 // and null for anything the API did not send.
 
-import { attributeRequest, sessionIdOf } from "./agents.js";
+import { attributeRequest, getHeader, sessionIdOf } from "./agents.js";
 import { isTimelineRequest, promptOf, truncateAtWord } from "./timeline-model.js";
 import { cachingEffect, measureCharsPerToken, requestTokens, usageDetailsOf } from "./tokens.js";
 
@@ -118,21 +118,22 @@ function isMain(req) {
 }
 
 // The prompts (user turns) of a session. A prompt starts at a main-thread request whose last user
-// message holds text that differs from the previous prompt (the same rule as the Agent Timeline's
-// prompt snippets: harness text is ignored, tool results alone do not start a prompt). Every request
-// until the next prompt belongs to it, subagent requests included (they ran under it).
+// message holds text (harness text is ignored, tool results alone do not start a prompt) that is a
+// new prompt by its prompt id or, without one, by its text (see startsPrompt). Every request until
+// the next prompt belongs to it, subagent requests included (they ran under it).
 // Requests before the first prompt in the buffer go into a prompt with number null and text null.
 // Each prompt: { number, text, firstRequestId, requestIds, tokens } with tokens = total input + output.
 export function buildPrompts(requests) {
     const prompts = [];
     let current = null;
-    let lastText = null;
+    let last = { text: null, promptId: null };
     let number = 0;
     for (const req of Array.isArray(requests) ? requests : []) {
         if (isMain(req)) {
             const text = promptOf(req).text;
-            if (text !== null && text !== lastText) {
-                lastText = text;
+            const promptId = promptIdOf(req);
+            if (startsPrompt(req, text, promptId, last)) {
+                last = { text, promptId };
                 current = { number: ++number, text, firstRequestId: req.id, requestIds: [], tokens: 0 };
                 prompts.push(current);
             }
@@ -146,6 +147,28 @@ export function buildPrompts(requests) {
         current.tokens += t.totalInput + t.output;
     }
     return prompts;
+}
+
+// The id of the prompt a request serves, or null: Claude Code sends it only with
+// CLAUDE_CODE_GATEWAY_HINT_HEADERS=1, and other clients may not send it at all.
+function promptIdOf(req) {
+    const raw = getHeader(req?.requestHeaders, "x-claude-code-prompt-id");
+    return (typeof raw === "string" && raw.trim()) || null;
+}
+
+// True when a main-thread request starts a new prompt. last is the current prompt's { text, promptId }.
+// The same id is the same prompt. Otherwise different text is a new prompt, and the same text is one
+// only when it comes with a new id and has not been answered yet: a background notification can arrive
+// as a system message, which leaves the previous prompt as the last user message.
+function startsPrompt(req, text, promptId, last) {
+    if (text === null || (promptId !== null && promptId === last.promptId)) return false;
+    return text !== last.text || (promptId !== null && !isLastUserMessageAnswered(req));
+}
+
+// True when an assistant message follows the last user message. Only for a body promptOf found text in.
+function isLastUserMessageAnswered(req) {
+    const lastTurn = JSON.parse(req.requestBody).messages.findLast(m => m?.role === "user" || m?.role === "assistant");
+    return lastTurn.role === "assistant";
 }
 
 // One row per request that reported usage, in session order:

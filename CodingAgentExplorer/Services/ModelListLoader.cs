@@ -83,14 +83,7 @@ internal sealed class ModelListLoader
     {
         var url = _upstream.ActiveUrl + ModelListPath;
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        if (held.ApiKey is not null)
-            request.Headers.TryAddWithoutValidation(ForwardedCredentials.ApiKeyHeader, held.ApiKey);
-        if (held.Authorization is not null)
-            request.Headers.TryAddWithoutValidation(ForwardedCredentials.AuthorizationHeader, held.Authorization);
-        if (held.Version is not null)
-            request.Headers.TryAddWithoutValidation(ForwardedCredentials.VersionHeader, held.Version);
-        if (held.Beta is not null)
-            request.Headers.TryAddWithoutValidation(ForwardedCredentials.BetaHeader, held.Beta);
+        held.AddTo(request.Headers);
 
         var captured = new ProxiedRequest { Method = "GET", Path = ModelListPath };
         CaptureTransformProvider.CopyHeadersWithRedaction(request.Headers, captured.RequestHeaders);
@@ -145,7 +138,7 @@ internal sealed class ModelListLoader
         return new(false, status, Shorten(ErrorReason(body) ?? $"HTTP {status}"), null);
     }
 
-    private static string? ErrorReason(string? body)
+    internal static string? ErrorReason(string? body)
     {
         if (string.IsNullOrWhiteSpace(body))
             return null;
@@ -181,7 +174,7 @@ internal sealed class ModelListLoader
         return text;
     }
 
-    private static string Shorten(string text)
+    internal static string Shorten(string text)
     {
         text = text.Replace("\r", " ").Replace("\n", " ").Trim();
         return text.Length <= MaxReasonLength ? text : text[..MaxReasonLength] + "...";

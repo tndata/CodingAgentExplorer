@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Agent Explorer - Token lab</title>
+    <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
+    <link rel="stylesheet" href="../css/models.css">
+    <link rel="stylesheet" href="../css/token-lab.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-row">
+            <nav class="toolbar" data-nav="token-lab"></nav>
+            <script src="../js/nav.js"></script>
+            <div class="status">
+                <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+            </div>
+        </div>
+        <div class="header-row header-title-row">
+            <h1>Token lab</h1>
+        </div>
+    </header>
+
+    <main>
+        <div id="setup" class="models-empty lab-setup" role="status" hidden>
+            <p id="setupText"></p>
+            <ul id="setupWays" class="models-ways" hidden></ul>
+            <p class="models-load">
+                <button id="loadBtn" class="load-btn" type="button" title="Ask the API for the model list (GET /v1/models). This one request does show up in the Inspector." disabled>Load model list</button>
+                <span id="loadStatus" class="models-load-status"></span>
+            </p>
+            <p id="loadError" class="models-note models-error" hidden></p>
+        </div>
+
+        <section class="lab-tool" aria-labelledby="countTitle">
+            <h2 id="countTitle">Characters per token, all models</h2>
+            <p class="lab-explain">The same text, counted by every model. Counting is free.</p>
+            <div id="samples" class="lab-row" role="group" aria-label="Sample texts">
+                <span class="lab-hint">Samples:</span>
+            </div>
+            <textarea id="countText" rows="5" aria-label="Text to count" placeholder="Type or paste a text"></textarea>
+            <div class="lab-row">
+                <button id="countBtn" class="lab-btn" type="button" disabled>Count</button>
+                <strong id="countChars">0 characters</strong>
+                <span id="countHint" class="lab-hint" role="status"></span>
+            </div>
+            <p id="countError" class="lab-error" role="alert" hidden></p>
+            <div id="countResult" hidden>
+                <p id="countStale" class="lab-note" hidden></p>
+                <table class="lab-table">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th class="num">Tokens</th>
+                            <th class="num">Characters per token</th>
+                            <th class="num">More than the lowest</th>
+                        </tr>
+                    </thead>
+                    <tbody id="countRows"></tbody>
+                </table>
+                <p class="lab-explain">Approximate: the API's count is an estimate, and the few tokens it adds around each message are subtracted here.</p>
+            </div>
+        </section>
+
+        <section class="lab-tool" aria-labelledby="effortTitle">
+            <h2 id="effortTitle">Effort levels</h2>
+            <p class="lab-explain">The same prompt, once per effort level. How many tokens go to thinking, and how many to the answer?</p>
+            <textarea id="effortText" rows="5" aria-label="Prompt to run" placeholder="Type or paste a prompt"></textarea>
+            <div class="lab-row">
+                <label for="effortModel">Model</label>
+                <select id="effortModel"></select>
+                <button id="runBtn" class="lab-btn" type="button" disabled>Run</button>
+                <button id="stopBtn" class="lab-btn lab-stop" type="button" disabled>Stop</button>
+                <span id="runHint" class="lab-hint" role="status"></span>
+            </div>
+            <p id="costNote" class="lab-note" hidden></p>
+            <p id="runError" class="lab-error" role="alert" hidden></p>
+            <div id="effortResult" hidden>
+                <h3 id="effortHeading"></h3>
+                <p class="lab-legend"><span class="key key-thinking"></span> Thinking <span class="key key-answer"></span> Answer</p>
+                <table class="lab-table lab-effort">
+                    <thead>
+                        <tr>
+                            <th>Effort</th>
+                            <th class="num">Seconds</th>
+                            <th class="num">Thinking tokens</th>
+                            <th class="num">Answer tokens</th>
+                            <th class="num">Total tokens</th>
+                            <th class="lab-col-output">Total output tokens</th>
+                        </tr>
+                    </thead>
+                    <tbody id="effortRows"></tbody>
+                </table>
+                <h3>Answers</h3>
+                <div id="answers" class="lab-answers"></div>
+            </div>
+        </section>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
+    <script type="module" src="../js/token-lab.js"></script>
+</body>
+</html>
