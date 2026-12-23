@@ -13,7 +13,16 @@ Releases are source only: there are no binary downloads.
 - **Models page:** an overview of the current Anthropic models and their key parameters.
 - **Agent Timeline:** two sample prompts on the empty page, each with a Copy button, to show subagents in action in one go.
 - **Cost page:** where the tokens of one session went. The first panel shows the session totals (input split into cache read, cache write and uncached, output, thinking when the API reports it, cache hit rate) with a plain-words tooltip on every figure, what caching saved as a percentage, a diagram of one request through the API and its cache with the cache breakpoint, and the most expensive prompts with their largest request. The second panel shows one bar per main-thread request (cache read, cache write, uncached), where each prompt starts, and where the cache was reset (model changed, or cause unknown). More panels follow. A repeated prompt with the same text counts as a new prompt when Claude Code sends the `x-claude-code-prompt-id` header (`CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`, set by the `EnableProxy` scripts).
+- **Context page:** how big each request is. One bar per main-thread request, grouped by prompt and updated live, with the exact number of tokens sent written on it. Each bar is coloured by content: tools, system prompt, CLAUDE.md, skills and reminders, history, and the current prompt. The API reports only the total, so the split is an estimate, from each part's share of the text in the request. Hover or click a bar for the numbers.
 - **Token lab page:** two small tools for trying things out. "Characters per token" counts the same text with every model in the model list and shows tokens, characters per token and the difference from the lowest (free, approximate). "Effort levels" sends one prompt to a Sonnet, Opus or Haiku model once per effort level and shows thinking tokens, answer tokens, time and the answers side by side; it costs real tokens, has an output limit per level and a Stop button. Sample texts (English, C# code, Swedish) and a start prompt are included. The requests go straight to the API with the credentials from the most recent request through the proxy, and are not captured.
+
+### Changed
+
+- **Conversation View:** clearer labels. The collapsed earlier messages are headed "Messages" instead of "Context", messages with the `system` role are labelled "System (added by the agent)", and a thinking block without text says "(Thinking text not included)".
+
+### Fixed
+
+- **Start page:** the footer no longer covers the last cards.
 
 ## [0.1.0] - 2026-12-18
 

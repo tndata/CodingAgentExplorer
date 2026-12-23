@@ -1,0 +1,184 @@
+/* Context page. Loaded after cost.css, which gives the page frame, the panel and the session dropdown.
+   Text and numbers are larger than on the other pages, so the chart can be read from a distance.
+
+   One colour per part of a request. Neighbours in the stack differ in lightness as well as hue, also for
+   colour-blind readers, and every colour has at least 3:1 contrast to the panel. */
+
+:root {
+    --ctx-tools: #2f74e0;
+    --ctx-system: #6fe3e8;
+    --ctx-claudemd: #ff4d94;
+    --ctx-reminders: #cdb8ff;
+    --ctx-history: #ff9340;
+    --ctx-prompt: #1c8f36;
+}
+
+[data-theme="light"] {
+    --ctx-tools: #2f7bf0;
+    --ctx-system: #0e9f9a;
+    --ctx-claudemd: #b5125f;
+    --ctx-reminders: #3f1a80;
+    --ctx-history: #e8690b;
+    --ctx-prompt: #166b1e;
+}
+
+.ctx-fill-tools { background: var(--ctx-tools); fill: var(--ctx-tools); }
+.ctx-fill-system { background: var(--ctx-system); fill: var(--ctx-system); }
+.ctx-fill-claudemd { background: var(--ctx-claudemd); fill: var(--ctx-claudemd); }
+.ctx-fill-reminders { background: var(--ctx-reminders); fill: var(--ctx-reminders); }
+.ctx-fill-history { background: var(--ctx-history); fill: var(--ctx-history); }
+.ctx-fill-prompt { background: var(--ctx-prompt); fill: var(--ctx-prompt); }
+.ctx-fill-unknown { background: var(--text-secondary); fill: var(--text-secondary); }
+
+.ctx-panel[hidden] {
+    display: none;
+}
+
+.ctx-panel h2 {
+    font-size: 20px;
+}
+
+.ctx-legend {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    margin: 14px 0 10px;
+    font-size: 16px;
+}
+
+.ctx-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ctx-swatch {
+    display: inline-block;
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+}
+
+/* The y axis stays in place; only the bars scroll sideways when there are many. */
+.ctx-chart {
+    display: flex;
+}
+
+.ctx-axis {
+    flex: none;
+}
+
+.ctx-scroll {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.ctx-chart svg {
+    display: block;
+}
+
+.ctx-tick {
+    fill: var(--text-secondary);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ctx-prompt-label {
+    fill: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+/* Every second prompt has a tinted background, so the bars of one prompt are seen as a group. */
+.ctx-prompt-band {
+    fill: var(--text-secondary);
+    fill-opacity: 0.1;
+}
+
+.ctx-total {
+    fill: var(--text);
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.ctx-divider {
+    stroke: var(--bg-secondary);
+    stroke-width: 1.5;
+}
+
+.ctx-hit {
+    fill: transparent;
+    cursor: pointer;
+    outline: none;
+}
+
+/* An outline only: a tint on top of the bar would change its colours. */
+.ctx-hit:hover {
+    stroke: var(--text-secondary);
+    stroke-width: 2;
+}
+
+.ctx-hit:focus-visible,
+.ctx-hit-pinned {
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+.ctx-tip {
+    position: fixed;
+    z-index: 1000;
+    padding: 12px 16px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--text-secondary);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px var(--shadow);
+    font-size: 16px;
+    pointer-events: none;
+}
+
+.ctx-tip[hidden] {
+    display: none;
+}
+
+.ctx-tip-title {
+    font-weight: 700;
+}
+
+.ctx-tip-sub {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.ctx-tip table {
+    border-collapse: collapse;
+    margin-top: 8px;
+}
+
+.ctx-tip td {
+    padding: 2px 0 2px 16px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ctx-tip td:first-child {
+    padding-left: 0;
+    text-align: left;
+}
+
+.ctx-tip .ctx-swatch {
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+}
+
+.ctx-tip-total td {
+    border-top: 1px solid var(--border);
+    font-weight: 700;
+    padding-top: 6px;
+}

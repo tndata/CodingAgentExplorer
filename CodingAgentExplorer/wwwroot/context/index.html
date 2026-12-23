@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coding Agent Explorer - Context</title>
+    <link rel="stylesheet" href="../css/theme.css">
+    <link rel="stylesheet" href="../css/nav.css">
+    <link rel="stylesheet" href="../css/cost.css">
+    <link rel="stylesheet" href="../css/context.css">
+    <script src="../js/theme.js"></script>
+</head>
+<body>
+    <header>
+        <div class="header-row">
+            <nav class="toolbar" data-nav="context"></nav>
+            <script src="../js/nav.js"></script>
+            <div class="status">
+                <span id="summary" title="Main-thread requests in the selected session">0 requests</span>
+                <span class="separator">|</span>
+                <button id="clearBtn" class="clear-btn">Clear</button>
+                <span class="separator">|</span>
+                <button id="themeToggle" class="theme-toggle-btn" aria-label="Toggle light/dark theme" title="Toggle light/dark mode" onclick="toggleTheme()"><span class="theme-icon">🌙</span></button>
+            </div>
+        </div>
+        <div class="header-row header-title-row">
+            <h1>Context</h1>
+            <label class="session-filter" for="sessionSelect" id="sessionFilter" hidden>
+                Session
+                <select id="sessionSelect" title="Show one session from the buffer"></select>
+            </label>
+        </div>
+    </header>
+
+    <main>
+        <p id="emptyState" class="empty-state">Waiting for session requests...</p>
+        <section id="panel" class="cost-panel ctx-panel" hidden>
+            <h2>How big is each request?</h2>
+            <ul id="legend" class="ctx-legend"></ul>
+            <div id="chart" class="ctx-chart"></div>
+            <p id="note" class="cost-ctx-note"></p>
+        </section>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js" integrity="sha512-7SRCYIJtR6F8ocwW7UxW6wGKqbSyqREDbfCORCbGLatU0iugBLwyOXpzhkPyHIFdBO0K2VCu57fvP2Twgx1o2A==" crossorigin="anonymous"></script>
+    <script type="module" src="../js/context.js"></script>
+</body>
+</html>

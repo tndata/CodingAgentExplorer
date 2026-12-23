@@ -595,7 +595,7 @@ function buildHistorySection(messages) {
 
     const toggle = document.createElement("button");
     toggle.className = "collapse-toggle";
-    toggle.innerHTML = `<span class="arrow">&#9654;</span> Context: ${messages.length} messages (${summary}) &mdash; ~${formatCharCount(charCount)}`;
+    toggle.innerHTML = `<span class="arrow">&#9654;</span> Messages: ${messages.length} (${summary}) &mdash; ~${formatCharCount(charCount)}`;
 
     const content = document.createElement("div");
     content.className = "collapsible-content history-content";
@@ -660,7 +660,7 @@ const MESSAGE_ROLES = {
         "Your prompt, plus tool results and reminders that Claude Code adds."],
     assistant: ["Assistant (History)", "message-assistant-history",
         "Resent each turn: the API keeps no memory between requests."],
-    system: ["System", "message-system",
+    system: ["System (added by the agent)", "message-system",
         "Extra context from Claude Code, such as # Environment. Not the main system prompt."],
 };
 
@@ -789,7 +789,7 @@ function buildThinkingBlock(block) {
     } else if (redacted) {
         body.textContent = "(The reasoning was encrypted by the API and cannot be shown.)";
     } else {
-        body.textContent = "(No thinking text in the response. The API can leave it out, for example when thinking display is set to omitted.)";
+        body.textContent = "(Thinking text not included)";
     }
 
     header.addEventListener("click", () => {

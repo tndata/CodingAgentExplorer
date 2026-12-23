@@ -17,6 +17,7 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
+            padding: 24px 0 72px; /* the footer is fixed: keep the last cards clear of it */
         }
         h1 {
             font-size: 24px;
@@ -69,6 +70,7 @@
         .card-inspector .card-icon { color: var(--accent); }
         .card-conversation .card-icon { color: var(--purple); }
         .card-timeline .card-icon { color: var(--purple); }
+        .card-context .card-icon { color: var(--accent); }
         .card-cost .card-icon { color: var(--orange); }
         .card-models .card-icon { color: var(--accent); }
         .card-token-lab .card-icon { color: var(--purple); }
@@ -113,6 +115,11 @@
             <span class="card-icon">&#x1F500;</span>
             <h2>Agent Timeline</h2>
             <p>Git-graph view of a Claude Code run: the main agent as a spine, each subagent as a branch from its start to its report.</p>
+        </a>
+        <a href="/context/index.html" class="card card-context">
+            <span class="card-icon">&#x1F4D0;</span>
+            <h2>Context</h2>
+            <p>How big each request is, and about how much of it is tools, system prompt, CLAUDE.md, reminders, history and your current prompt.</p>
         </a>
         <a href="/cost/index.html" class="card card-cost">
             <span class="card-icon">&#x1F4CA;</span>
