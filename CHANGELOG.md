@@ -18,10 +18,12 @@ Releases are source only: there are no binary downloads.
 
 ### Changed
 
+- **HookAgent sample settings:** `showThinkingSummaries` is on, so sessions started with them show thinking summaries in the Conversation View.
 - **Conversation View:** clearer labels. The collapsed earlier messages are headed "Messages" instead of "Context", messages with the `system` role are labelled "System (added by the agent)", and a thinking block without text says "(Thinking text not included)".
 
 ### Fixed
 
+- **HookAgent sample settings:** the hooks failed with "No such file or directory" when the agent changed folder, because the command path was relative. The path now starts with `${CLAUDE_PROJECT_DIR}`. Copy the sample file again to get the fix.
 - **Start page:** the footer no longer covers the last cards.
 
 ## [0.1.0] - 2026-12-18
