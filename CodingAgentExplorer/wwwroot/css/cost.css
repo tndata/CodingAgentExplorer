@@ -135,7 +135,7 @@ main {
     font-size: 13px;
 }
 
-/* ---------- Panel 1: where did my tokens go? ---------- */
+/* ---------- Where did my tokens go? ---------- */
 
 .cost-card {
     display: grid;
@@ -455,6 +455,21 @@ main {
     fill: var(--text-secondary);
 }
 
+.cost-fill-pay {
+    background: var(--accent);
+    fill: var(--accent);
+}
+
+.cost-pay-line {
+    margin-top: 6px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cost-pay-line strong {
+    color: var(--accent);
+}
+
 .cost-bp {
     margin-top: 10px;
     max-width: 860px;
@@ -508,7 +523,7 @@ main {
     max-width: 52rem;
 }
 
-/* ---------- Prompts ---------- */
+/* ---------- Your prompts ---------- */
 
 .cost-prompts-note {
     font-size: 12px;
@@ -525,19 +540,35 @@ main {
 
 .cost-prompt {
     display: grid;
-    grid-template-columns: 2.5rem minmax(12rem, 2fr) minmax(8rem, 2fr) 6.5rem;
+    grid-template-columns: 2.5rem minmax(12rem, 2fr) minmax(8rem, 2fr) 6.5rem 7rem;
     align-items: center;
     gap: 10px;
 }
 
 @media (max-width: 760px) {
     .cost-prompt {
-        grid-template-columns: 2.5rem 1fr 6rem;
+        grid-template-columns: 2.5rem 1fr 5rem 6.5rem;
     }
 
     .cost-prompt-bar {
-        grid-column: 2 / 4;
+        grid-column: 2 / -1;
+        order: 1;
     }
+
+    .cost-prompt-bar-head {
+        display: none;
+    }
+}
+
+.cost-prompt-head {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+}
+
+.cost-prompt-sent {
+    color: var(--text-secondary);
 }
 
 .cost-prompt-num {
@@ -594,7 +625,11 @@ main {
     color: var(--text-secondary);
 }
 
-/* ---------- Panel 2: context growth and cache resets ---------- */
+.cost-notes:empty {
+    display: none;
+}
+
+/* ---------- What did the cache save? ---------- */
 
 .cost-ctx {
     display: block;
@@ -644,6 +679,18 @@ main {
 .cost-ctx-reset-label {
     fill: var(--red);
     font-size: 11px;
+    font-weight: 600;
+}
+
+.cost-ctx-sent-num,
+.cost-ctx-pay-num {
+    fill: var(--text);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.cost-ctx-pay-num {
+    fill: var(--accent);
     font-weight: 600;
 }
 

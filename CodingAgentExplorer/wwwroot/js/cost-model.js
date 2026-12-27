@@ -3,14 +3,14 @@
 //
 // listSessions(requests) finds the sessions in the buffer, with the same session rules as the Agent
 // Timeline (isTimelineRequest), so both pages agree on which requests belong to a session.
-// summarizeSession(session) gives the numbers for Panel 1, "Where did my tokens go?",
-// and the chart data for Panel 2, "How did my main context grow?".
+// summarizeSession(session) gives the numbers for "Where did my tokens go?", "One request up close" and "Your prompts",
+// and the chart data for "What did the cache save?".
 // Token numbers come from the shared token helper (tokens.js): exact tokens as the API reported them,
 // and null for anything the API did not send.
 
 import { attributeRequest, getHeader, sessionIdOf } from "./agents.js";
 import { isTimelineRequest, promptOf, truncateAtWord } from "./timeline-model.js";
-import { cachingEffect, measureCharsPerToken, requestTokens, usageDetailsOf } from "./tokens.js";
+import { cachingEffect, measureCharsPerToken, requestCost, requestTokens, usageDetailsOf } from "./tokens.js";
 
 export const PROMPT_WORDS_LENGTH = 60;
 export const TOP_PROMPTS = 10;
@@ -56,19 +56,20 @@ export function timeOf(ts) {
     return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t;
 }
 
-// ---------- Panel 1: where did my tokens go? ----------
+// ---------- Totals, one request and prompts ----------
 
-// The numbers for Panel 1 of one session (requests in time order, as listSessions gives them).
+// The numbers for those three panels, for one session (requests in time order, as listSessions gives them).
 //   requests, withoutUsage: how many requests, and how many had no usage (running or failed)
 //   input, cacheWrite, cacheRead, totalInput, output: sums of what the API reported
 //   thinking: { tokens, reportedIn } when at least one request reported thinking_tokens, else null
 //   cacheWriteSplit: { m5, h1, reportedIn } when at least one request sent the cache_creation split, else null
 //   cacheHitPercent: cacheRead / totalInput * 100, or null when totalInput is 0
 //   prompts: every prompt, in order (see buildPrompts)
-//   promptCount: the numbered prompts; topPrompts: the TOP_PROMPTS largest prompts (see topPromptsOf)
+//   promptCount: the numbered prompts; topPrompts: the TOP_PROMPTS most expensive prompts, in prompt
+//     order (see topPromptsOf)
 //   rows: one row per request with usage (see requestRowsOf); largestRowIndex: the index in rows of
 //     the request with the largest total input (the first one on a tie), or -1
-//   context: the Panel 2 chart data (see contextChartOf)
+//   context: the "What did the cache save?" chart data (see contextChartOf)
 //   caching: what caching did (see cachingEffect in tokens.js)
 //   ratios: the measured characters-per-token ratio per model (see tokens.js)
 export function summarizeSession(session) {
@@ -122,7 +123,9 @@ function isMain(req) {
 // new prompt by its prompt id or, without one, by its text (see startsPrompt). Every request until
 // the next prompt belongs to it, subagent requests included (they ran under it).
 // Requests before the first prompt in the buffer go into a prompt with number null and text null.
-// Each prompt: { number, text, firstRequestId, requestIds, tokens } with tokens = total input + output.
+// Each prompt: { number, text, firstRequestId, requestIds, tokens, sent, pay, withoutCache } with
+// tokens = total input + output, sent = total input, and pay and withoutCache summed from requestCost
+// (each request with its own model; null when a request with usage has a model without a known price).
 export function buildPrompts(requests) {
     const prompts = [];
     let current = null;
@@ -134,19 +137,36 @@ export function buildPrompts(requests) {
             const promptId = promptIdOf(req);
             if (startsPrompt(req, text, promptId, last)) {
                 last = { text, promptId };
-                current = { number: ++number, text, firstRequestId: req.id, requestIds: [], tokens: 0 };
+                current = newPrompt(++number, text, req.id);
                 prompts.push(current);
             }
         }
         if (!current) {
-            current = { number: null, text: null, firstRequestId: req.id, requestIds: [], tokens: 0 };
+            current = newPrompt(null, null, req.id);
             prompts.push(current);
         }
         current.requestIds.push(req.id);
         const t = requestTokens(req);
         current.tokens += t.totalInput + t.output;
+        current.sent += t.totalInput;
+        if (t.hasUsage) addCost(current, requestCost(req));
     }
     return prompts;
+}
+
+function newPrompt(number, text, firstRequestId) {
+    return { number, text, firstRequestId, requestIds: [], tokens: 0, sent: 0, pay: 0, withoutCache: 0 };
+}
+
+// One unknown price makes the prompt's sum unknown; it stays null from then on.
+function addCost(prompt, cost) {
+    if (!cost || prompt.pay === null) {
+        prompt.pay = null;
+        prompt.withoutCache = null;
+        return;
+    }
+    prompt.pay += cost.pay;
+    prompt.withoutCache += cost.withoutCache;
 }
 
 // The id of the prompt a request serves, or null: Claude Code sends it only with
@@ -175,7 +195,8 @@ function isLastUserMessageAnswered(req) {
 //   { id, number (1-based position among all the session's requests), timestamp, model,
 //     agent: "main" or "subagent", agentNumber (subagent #n in order of first request, null for main
 //     and for a subagent without an id), input, cacheWrite, cacheRead, totalInput, output,
-//     cacheWrite5m, cacheWrite1h (null when not reported) }
+//     cacheWrite5m, cacheWrite1h (null when not reported),
+//     pay, withoutCache (see requestCost in tokens.js; null when the model's price is unknown) }
 export function requestRowsOf(requests) {
     const rows = [];
     const agentNumbers = new Map();
@@ -189,6 +210,7 @@ export function requestRowsOf(requests) {
         const t = requestTokens(req);
         if (!t.hasUsage) return;
         const d = usageDetailsOf(req);
+        const cost = requestCost(req);
         rows.push({
             id: req.id,
             number: i + 1,
@@ -203,6 +225,8 @@ export function requestRowsOf(requests) {
             output: t.output,
             cacheWrite5m: d.cacheWrite5m,
             cacheWrite1h: d.cacheWrite1h,
+            pay: cost?.pay ?? null,
+            withoutCache: cost?.withoutCache ?? null,
         });
     });
     return rows;
@@ -216,18 +240,21 @@ function largestRowIndex(rows) {
     return best;
 }
 
-// The largest prompts by total tokens (total input + output of their requests, subagents included),
-// most expensive first (earlier prompt first on a tie). Prompts without tokens are left out. Each:
+// The most expensive prompts, listed in prompt order (the unnumbered group, which is the earliest,
+// first). Which ones are kept is decided by "You pay for" (pay), or by total tokens when any prompt
+// has an unknown price. Prompts without tokens are left out. Each:
 //   { number (null for requests before the first prompt in the buffer), text (cut to its first words),
-//     fullText, tokens, requestCount, largest: { tokens, requestId, model } or null }, where largest
-//     is the prompt's largest single request.
+//     fullText, tokens, sent, pay (null when unknown), requestCount,
+//     largest: { tokens, requestId, model } or null }, where largest is the prompt's largest single request.
 export function topPromptsOf(prompts, rows, limit = TOP_PROMPTS) {
     const rowById = new Map((Array.isArray(rows) ? rows : []).map(r => [r.id, r]));
-    return (Array.isArray(prompts) ? prompts : [])
-        .filter(p => p.tokens > 0)
+    const used = (Array.isArray(prompts) ? prompts : []).filter(p => p.tokens > 0);
+    const size = used.some(p => p.pay === null) ? (p) => p.tokens : (p) => p.pay;
+    return used
         .map((p, order) => ({ p, order }))
-        .sort((a, b) => b.p.tokens - a.p.tokens || a.order - b.order)
+        .sort((a, b) => size(b.p) - size(a.p) || a.order - b.order)
         .slice(0, limit)
+        .sort((a, b) => a.order - b.order)
         .map(({ p }) => {
             let largest = null;
             for (const id of p.requestIds) {
@@ -239,6 +266,8 @@ export function topPromptsOf(prompts, rows, limit = TOP_PROMPTS) {
                 text: p.text === null ? null : truncateAtWord(p.text, PROMPT_WORDS_LENGTH),
                 fullText: p.text,
                 tokens: p.tokens,
+                sent: p.sent,
+                pay: p.pay,
                 requestCount: p.requestIds.length,
                 largest,
             };
@@ -261,7 +290,7 @@ export function breakdownOf(summary) {
     ];
 }
 
-// ---------- Panel 2: how did my main context grow? ----------
+// ---------- What did the cache save? ----------
 
 // The first version shows main-thread requests only: subagents have their own cache, so their bars in
 // the same row would look like resets that never happened.
@@ -275,24 +304,37 @@ export function breakdownOf(summary) {
 //   still warm, and which reads it, is not a reset.
 //   A missing model name is not evidence of a change: such a request (or a first use after one) is
 //   compared with the previous main-thread request instead.
-// Returns null, or { cause, label } with cause "model" or "unknown".
+//   compacted: true for the first request after a compaction (see isAfterCompaction). A reset that is
+//   not a model change then has the cause "compacted".
+// Returns null, or { cause, label } with cause "model", "compacted" or "unknown".
 // Token counts drift by a few tokens between requests, so smaller drops are not counted as a reset.
 export const RESET_MIN_LOST = 1000;
 const RESET_MODEL = Object.freeze({ cause: "model", label: "Cache reset: model changed" });
+const RESET_COMPACTED = Object.freeze({ cause: "compacted", label: "Cache reset: compacted" });
 const RESET_UNKNOWN = Object.freeze({ cause: "unknown", label: "Cache reset: cause unknown" });
 
-export function cacheResetOf(earlier, row) {
+export function cacheResetOf(earlier, row, { compacted = false } = {}) {
     if (!row || !Array.isArray(earlier) || earlier.length === 0) return null;
     const last = earlier[earlier.length - 1];
     const lostFrom = (prev) => prev.cacheRead + prev.cacheWrite - row.cacheRead >= RESET_MIN_LOST;
-    if (row.model === null) return lostFrom(last) ? { ...RESET_UNKNOWN } : null;
+    const resetFrom = (prev) => (lostFrom(prev) ? { ...(compacted ? RESET_COMPACTED : RESET_UNKNOWN) } : null);
+    if (row.model === null) return resetFrom(last);
     const sameModel = earlier.findLast(r => r.model === row.model);
-    if (sameModel) return lostFrom(sameModel) ? { ...RESET_UNKNOWN } : null;
-    if (last.model === null) return lostFrom(last) ? { ...RESET_UNKNOWN } : null;
+    if (sameModel) return resetFrom(sameModel);
+    if (last.model === null) return resetFrom(last);
     return row.cacheWrite > row.cacheRead ? { ...RESET_MODEL } : null;
 }
 
-// The data for the Panel 2 chart, from a session's requests (in session order). rows and prompts can be
+// True for the first main-thread request after a compaction. Claude Code says so in a header, with
+// CLAUDE_CODE_GATEWAY_HINT_HEADERS=1. Without it, the previous main-thread request with usage is the
+// one that asked the model for the summary.
+const SUMMARY_REQUEST = "CRITICAL: Respond with TEXT ONLY.";
+function isAfterCompaction(req, previous) {
+    if (getHeader(req?.requestHeaders, "x-claude-code-context-compacted")) return true;
+    return !!previous && (promptOf(previous).text ?? "").trimStart().startsWith(SUMMARY_REQUEST);
+}
+
+// The data for the "What did the cache save?" chart, from a session's requests (in session order). rows and prompts can be
 // passed in when already computed (requestRowsOf, buildPrompts).
 //   bars: one per main-thread request with usage, in order: the request row (see requestRowsOf) plus
 //     promptNumber (the prompt it belongs to, null before the first prompt in the buffer),
@@ -306,6 +348,7 @@ export function contextChartOf(requests, { rows, prompts } = {}) {
     for (const p of prompts ?? buildPrompts(list)) {
         for (const id of p.requestIds) promptOfId.set(id, p.number);
     }
+    const requestById = new Map(list.map(r => [r.id, r]));
     const bars = [];
     const earlier = [];
     let prevPrompt;
@@ -316,7 +359,9 @@ export function contextChartOf(requests, { rows, prompts } = {}) {
             ...row,
             promptNumber,
             promptStart: promptNumber !== null && promptNumber !== prevPrompt,
-            reset: cacheResetOf(earlier, row),
+            reset: cacheResetOf(earlier, row, {
+                compacted: isAfterCompaction(requestById.get(row.id), requestById.get(earlier.at(-1)?.id)),
+            }),
         });
         earlier.push(row);
         prevPrompt = promptNumber;
@@ -328,7 +373,7 @@ export function contextChartOf(requests, { rows, prompts } = {}) {
     };
 }
 
-// Where the reset labels of the Panel 2 chart go, so they never overlap each other or another marker.
+// Where the reset labels of the "What did the cache save?" chart go, so they never overlap each other or another marker.
 // They share one row (the prompt labels have their own row). markers: [{ x, label }] in x order, in
 // chart units. Each label goes right of its marker (or left of it when that is the only room), between
 // the previous label or marker and the next marker: the full label when it fits, else "reset", else
@@ -356,9 +401,24 @@ export function placeResetLabels(markers, { width, charWidth, left = 0 }) {
     });
 }
 
+// ---------- Sent and "You pay for", in words ----------
+
+// The line under the request diagram. row: { totalInput, pay, withoutCache }. Returns
+//   { sent, pay (rounded, or null when the price is unknown), comparison (or null) }.
+export function describePay(row) {
+    const sent = row.totalInput;
+    if (row.pay === null || row.withoutCache === null) return { sent, pay: null, comparison: null };
+    const pay = Math.round(row.pay);
+    if (!(row.pay > 0) || !(row.withoutCache > 0)) return { sent, pay, comparison: null };
+    const cheaper = row.pay <= row.withoutCache;
+    const times = (cheaper ? row.withoutCache / row.pay : row.pay / row.withoutCache).toFixed(1);
+    const comparison = times === "1.0" ? "same as without a cache" : `${times}x ${cheaper ? "cheaper" : "more"}`;
+    return { sent, pay, comparison };
+}
+
 // ---------- What caching did, in words ----------
 
-// The caching line for Panel 1, from cachingEffect (tokens.js): { headline }, or null.
+// The caching line for "Where did my tokens go?", from cachingEffect (tokens.js): { headline }, or null.
 // Only a percentage is shown: the token-equivalent number meant little to readers (2026-12-20).
 export function describeCaching(caching) {
     if (!caching) return null;

@@ -282,11 +282,11 @@ export function estimateSize(chars, ratio) {
 
 // Price multipliers relative to a model's base (uncached) input price.
 // Source: Anthropic pricing page, https://platform.claude.com/docs/en/about-claude/pricing (checked
-// 2026-12-20). Prices change over time: update this table and its date when they do.
+// 2026-12-25). Prices change over time: update this table and its date when they do.
 //   - cache write: 1.25x for the 5-minute cache, 2x for the 1-hour cache (all models);
 //   - cache read: per model, below;
 //   - output: 5x the base input price (the same ratio for every model listed on that page).
-export const PRICES_CHECKED = "2026-12-20";
+export const PRICES_CHECKED = "2026-12-25";
 export const CACHE_WRITE_5M = 1.25;
 export const CACHE_WRITE_1H = 2;
 export const OUTPUT_MULTIPLIER = 5;
@@ -294,7 +294,7 @@ export const OUTPUT_MULTIPLIER = 5;
 // Cache read multiplier per model id (without date suffix or "[...]" tag). A model that is not listed
 // gives null: the effect is then not computed.
 const CACHE_READ_MULTIPLIER = new Map([
-    ...["claude-opus-5-5", "claude-sonnet-5-5"].map(id => [id, 0.05]),
+    ...["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5"].map(id => [id, 0.05]),
     ...["claude-fable-5-2", "claude-mythos-5-2", "claude-fable-5-1", "claude-mythos-5-1"].map(id => [id, 0.025]),
     ...[
         "claude-fable-5", "claude-mythos-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7",
@@ -316,13 +316,39 @@ export function cacheReadMultiplierOf(model) {
     return CACHE_READ_MULTIPLIER.get(id) ?? null;
 }
 
-// Compares a session with the same requests without a cache, in units of full-price input tokens
-// (the price of normal uncached input of each request's model):
-//   with caching    = uncached + cache write 5 min x 1.25 + cache write 1 h x 2 + cache read x (per model) + output x 5
-//   without caching = all input x 1 + output x 5
+// What one request costs, in units of full-price input tokens (the price of normal uncached input of
+// the request's model). This is the page's "You pay for" number:
+//   pay          = uncached + cache write 5 min x 1.25 + cache write 1 h x 2 + cache read x (per model) + output x 5
+//   withoutCache = all input x 1 + output x 5
+// Thinking is already part of the output. A cache write whose 5 min / 1 h split was not reported is
+// counted at the 5-minute price (assumedLifetime is then true).
+// Returns { pay, withoutCache, parts: { uncached, cacheWrite, cacheRead, output }, assumedLifetime },
+// or null when the request reported no usage or its model is not in the table.
+export function requestCost(req) {
+    const t = requestTokens(req);
+    const readMultiplier = t.hasUsage ? cacheReadMultiplierOf(req.model) : null;
+    if (readMultiplier === null) return null;
+    const d = usageDetailsOf(req);
+    const m5 = d.cacheWrite5m ?? 0;
+    const h1 = d.cacheWrite1h ?? 0;
+    const unsplit = Math.max(0, t.cacheWrite - m5 - h1);
+    const parts = {
+        uncached: t.input,
+        cacheWrite: (m5 + unsplit) * CACHE_WRITE_5M + h1 * CACHE_WRITE_1H,
+        cacheRead: t.cacheRead * readMultiplier,
+        output: t.output * OUTPUT_MULTIPLIER,
+    };
+    return {
+        pay: parts.uncached + parts.cacheWrite + parts.cacheRead + parts.output,
+        withoutCache: t.totalInput + t.output * OUTPUT_MULTIPLIER,
+        parts,
+        assumedLifetime: unsplit > 0,
+    };
+}
+
+// Compares a session with the same requests without a cache (see requestCost):
 //   saved = without - with; savedPercent = saved / without x 100.
-// A cache write whose 5 min / 1 h split was not reported is counted at the 5-minute price
-// (assumedLifetime counts those requests).
+// assumedLifetime counts the requests with an unreported cache lifetime split.
 // requests: the session's requests. Returns
 //   { computable: true, withCache, withoutCache, saved, savedPercent, parts: { uncached, cacheWrite,
 //     cacheRead, output } (units with caching), assumedLifetime, counted }
@@ -335,24 +361,16 @@ export function cachingEffect(requests) {
     let assumedLifetime = 0;
     const unknownModels = new Set();
     for (const req of Array.isArray(requests) ? requests : []) {
-        const t = requestTokens(req);
-        if (!t.hasUsage) continue;
+        if (!requestTokens(req).hasUsage) continue;
         counted++;
-        const readMultiplier = cacheReadMultiplierOf(req.model);
-        if (readMultiplier === null) {
+        const cost = requestCost(req);
+        if (!cost) {
             unknownModels.add(req.model || "unknown");
             continue;
         }
-        const d = usageDetailsOf(req);
-        const m5 = d.cacheWrite5m ?? 0;
-        const h1 = d.cacheWrite1h ?? 0;
-        const unsplit = Math.max(0, t.cacheWrite - m5 - h1);
-        if (unsplit > 0) assumedLifetime++;
-        parts.uncached += t.input;
-        parts.cacheWrite += (m5 + unsplit) * CACHE_WRITE_5M + h1 * CACHE_WRITE_1H;
-        parts.cacheRead += t.cacheRead * readMultiplier;
-        parts.output += t.output * OUTPUT_MULTIPLIER;
-        withoutCache += t.totalInput + t.output * OUTPUT_MULTIPLIER;
+        if (cost.assumedLifetime) assumedLifetime++;
+        for (const key of Object.keys(parts)) parts[key] += cost.parts[key];
+        withoutCache += cost.withoutCache;
     }
     if (counted === 0) return null;
     if (unknownModels.size) return { computable: false, unknownModels: [...unknownModels] };

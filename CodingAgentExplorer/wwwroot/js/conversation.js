@@ -790,7 +790,7 @@ function buildThinkingBlock(block) {
     } else if (redacted) {
         body.textContent = "(The reasoning was encrypted by the API and cannot be shown.)";
     } else {
-        body.textContent = "(Thinking text not included)";
+        body.textContent = '(Thinking text not included. In Claude Code, set "showThinkingSummaries": true in settings.json to get a summary.)';
     }
 
     header.addEventListener("click", () => {

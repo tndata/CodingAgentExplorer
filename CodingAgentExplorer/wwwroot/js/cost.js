@@ -1,9 +1,9 @@
 // Cost page: where the tokens of one session in the buffer went, and why. This file keeps the page
 // live over SignalR, handles the session dropdown and renders the panels. The numbers come from
-// cost-model.js (pure, tested with Node); Panels 1 and 2 are built, the other panels are placeholders for now.
-// Every figure on Panel 1 has an (i) tooltip (TIPS below).
+// cost-model.js (pure, tested with Node).
+// The figures have (i) tooltips (TIPS below).
 
-import { breakdownOf, describeCaching, listSessions, placeResetLabels, summarizeSession } from "./cost-model.js";
+import { breakdownOf, describeCaching, describePay, listSessions, placeResetLabels, summarizeSession } from "./cost-model.js";
 
 const connection = new signalR.HubConnectionBuilder()
     .withUrl("/hub")
@@ -20,6 +20,8 @@ const panels = document.getElementById("panels");
 const sessionFilter = document.getElementById("sessionFilter");
 const sessionSelect = document.getElementById("sessionSelect");
 const tokensBody = document.getElementById("tokensBody");
+const requestBody = document.getElementById("requestBody");
+const promptsBody = document.getElementById("promptsBody");
 const contextBody = document.getElementById("contextBody");
 
 connection.on("History", (history) => {
@@ -90,7 +92,11 @@ function render() {
     emptyState.hidden = true;
     panels.hidden = false;
     const s = summarizeSession(current);
-    renderTokensPanel(s, current.id);
+    // The figures are replaced below, but the headings stay, so an open heading tooltip can stay too.
+    if (!tipFor?.closest("h2")) hideTip();
+    renderTokensPanel(s);
+    renderRequestPanel(s, current.id);
+    renderPromptsPanel(s);
     renderContextPanel(s.context);
 }
 
@@ -147,7 +153,7 @@ function percent(p) {
     return `${Math.round(p)}%`;
 }
 
-// ---------- Panel 1: where did my tokens go? ----------
+// ---------- Shared by the panels ----------
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -181,7 +187,8 @@ const TIPS = {
     breakdown: "Where the tokens of this session went. Sending is almost always the largest part, because every request resends the conversation.",
     diagram: "One request: the start is read from the cache, the new part is stored for the next request, and the model reads it all.",
     breakpoint: "A mark in the request. The API caches everything before it, so the next request can read that part back.",
-    prompts: "Each prompt you typed, with all the requests it caused, subagents included. The number is everything sent and received.",
+    prompts: "Each prompt you typed, with all the requests it caused, subagents included. Sent is all the input of those requests.",
+    pay: "What it costs, counted in tokens at the normal input price of the request's model. Cache reads count for a small fraction, cache writes a bit more than normal, and output (thinking included) several times as much. Not money.",
 };
 
 // A small (i) button that shows a tooltip on hover and keyboard focus.
@@ -234,21 +241,17 @@ document.addEventListener("focusout", hideTip);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
 document.querySelector("main")?.addEventListener("scroll", hideTip, { passive: true });
 
-// ---------- The panel ----------
+// The panel headings are in the page; their (i) buttons are added here, where the texts are.
+document.getElementById("requestTitle").append(" ", info(TIPS.diagram));
+document.getElementById("promptsTitle").append(" ", info(TIPS.prompts));
 
-let selectedRowId = null;   // the request shown in the diagram; null: the session's largest request
-let diagramSessionId = null;
+// ---------- Where did my tokens go? ----------
 
-function renderTokensPanel(s, sessionId) {
-    if (sessionId !== diagramSessionId) {
-        diagramSessionId = sessionId;
-        selectedRowId = null;
-    }
+function renderTokensPanel(s) {
     const parts = [renderScope(s), renderSummaryCard(s)];
     const caching = renderCaching(s);
     if (caching) parts.push(caching);
-    parts.push(renderBreakdown(s), renderRequestDiagram(s), renderPrompts(s), renderNotes(s));
-    hideTip();
+    parts.push(renderBreakdown(s), renderNotes(s));
     tokensBody.replaceChildren(...parts);
 }
 
@@ -360,6 +363,9 @@ function partText(part) {
 
 // ---------- One request up close ----------
 
+let selectedRowId = null;   // the request shown in the diagram; null: the session's largest request
+let diagramSessionId = null;
+
 function selectedRowIndex(s) {
     if (selectedRowId !== null) {
         const i = s.rows.findIndex(r => r.id === selectedRowId);
@@ -374,16 +380,15 @@ function agentText(row) {
     return row.agentNumber ? `subagent #${row.agentNumber}` : "subagent";
 }
 
-function renderRequestDiagram(s) {
-    const wrap = el("div", "cost-section cost-request");
-    const title = el("h3", "cost-group-title", "One request up close");
-    title.append(" ", info(TIPS.diagram));
-    wrap.append(title);
-
+function renderRequestPanel(s, sessionId) {
+    if (sessionId !== diagramSessionId) {
+        diagramSessionId = sessionId;
+        selectedRowId = null;
+    }
     const index = selectedRowIndex(s);
     if (index < 0) {
-        wrap.append(el("p", "cost-placeholder", "No request with usage in this session yet."));
-        return wrap;
+        requestBody.replaceChildren(el("p", "cost-placeholder", "No request with usage in this session yet."));
+        return;
     }
     const row = s.rows[index];
 
@@ -411,15 +416,29 @@ function renderRequestDiagram(s) {
         largest.addEventListener("click", () => { selectedRowId = null; render(); focusPicker(".cost-picker-label"); });
         picker.append(largest);
     }
-    wrap.append(picker, requestFlow(row), breakpointBar(row));
-    return wrap;
+    requestBody.replaceChildren(picker, requestFlow(row), payLine(row), breakpointBar(row));
+}
+
+// "Sent 51,923 · You pay for 10,862 · 4.8x cheaper"
+function payLine(row) {
+    const d = describePay(row);
+    const p = el("p", "cost-pay-line");
+    p.append(`Sent ${fmt(d.sent)} · You pay for `, el("strong", null, payText(d.pay)));
+    if (d.comparison) p.append(` · ${d.comparison}`);
+    p.append(" ", info(TIPS.pay));
+    return p;
+}
+
+// A "You pay for" number, or a dash when the model's price is unknown.
+function payText(pay) {
+    return pay === null ? "-" : fmt(Math.round(pay));
 }
 
 // Keep keyboard focus on the picker after it is rebuilt.
 function focusPicker(selector) {
-    const target = tokensBody.querySelector(selector);
+    const target = requestBody.querySelector(selector);
     if (target && !target.disabled && target.focus) target.focus();
-    else tokensBody.querySelector(".cost-picker-btn:not(:disabled)")?.focus();
+    else requestBody.querySelector(".cost-picker-btn:not(:disabled)")?.focus();
 }
 
 // The flow: Claude Code -> Anthropic API (with the cache) -> Model, and the output coming back.
@@ -511,28 +530,29 @@ function breakpointBar(row) {
     return wrap;
 }
 
-// ---------- Prompts ----------
+// ---------- Your prompts ----------
 
-function renderPrompts(s) {
-    const wrap = el("div", "cost-section cost-prompts");
-    const title = el("h3", "cost-group-title", "Prompts");
-    title.append(" ", info(TIPS.prompts));
-    wrap.append(title);
-
+function renderPromptsPanel(s) {
     const list = s.topPrompts;
     if (!list.length) {
-        wrap.append(el("p", "cost-placeholder", "No prompt with usage in this session yet."));
-        return wrap;
+        promptsBody.replaceChildren(el("p", "cost-placeholder", "No prompt with usage in this session yet."));
+        return;
     }
+    const parts = [];
+    const used = s.prompts.filter(p => p.tokens > 0).length;
     if (s.promptCount <= 1 && list.length === 1) {
-        wrap.append(el("p", "cost-prompts-note", "Only one prompt in this session, so this is the whole session."));
-    } else if (s.prompts.filter(p => p.tokens > 0).length > list.length) {
-        wrap.append(el("p", "cost-prompts-note", `The ${list.length} most expensive of ${s.prompts.filter(p => p.tokens > 0).length} prompts, most expensive first.`));
-    } else {
-        wrap.append(el("p", "cost-prompts-note", "Most expensive first."));
+        parts.push(el("p", "cost-prompts-note", "Only one prompt in this session, so this is the whole session."));
+    } else if (used > list.length) {
+        parts.push(el("p", "cost-prompts-note", `The ${list.length} most expensive of ${used} prompts, in prompt order.`));
     }
 
-    const max = list[0].tokens;
+    const head = el("div", "cost-prompt cost-prompt-head");
+    const payHead = el("span", "cost-prompt-total", "You pay for ");
+    payHead.append(info(TIPS.pay));
+    head.append(el("span"), el("span", null, "Prompt"), el("span", "cost-prompt-bar-head"), el("span", "cost-prompt-total", "Sent"), payHead);
+
+    // The bar compares what each prompt costs; it is left empty when a price is unknown.
+    const max = list.reduce((m, p) => Math.max(m, p.pay ?? 0), 0);
     const ol = el("ol", "cost-prompt-list");
     for (const p of list) {
         const li = el("li", "cost-prompt");
@@ -546,14 +566,15 @@ function renderPrompts(s) {
 
         const barCell = el("div", "cost-prompt-bar");
         const fill = el("div", "cost-prompt-fill");
-        fill.style.width = `${max > 0 ? Math.max(0.5, (p.tokens / max) * 100) : 0}%`;
+        fill.style.width = `${p.pay !== null && max > 0 ? Math.max(0.5, (p.pay / max) * 100) : 0}%`;
         barCell.append(fill);
 
-        li.append(num, main, barCell, el("span", "cost-prompt-total", fmt(p.tokens)));
+        li.append(num, main, barCell,
+            el("span", "cost-prompt-total cost-prompt-sent", fmt(p.sent)),
+            el("span", "cost-prompt-total", payText(p.pay)));
         ol.append(li);
     }
-    wrap.append(ol);
-    return wrap;
+    promptsBody.replaceChildren(...parts, head, ol);
 }
 
 function promptMeta(p) {
@@ -566,7 +587,7 @@ function promptMeta(p) {
 // ---------- Notes ----------
 
 // Requests without usage are not counted. (The measured characters-per-token ratio from tokens.js is
-// not shown on this panel; later panels may use it for estimates.)
+// not shown on the page; later panels may use it for estimates.)
 function renderNotes(s) {
     const notes = el("div", "cost-notes");
     if (s.withoutUsage) {
@@ -575,7 +596,7 @@ function renderNotes(s) {
     return notes;
 }
 
-// ---------- Panel 2: how did my main context grow? ----------
+// ---------- What did the cache save? ----------
 
 // The chart is one SVG in viewBox units; it scales with the panel width.
 const CTX = {
@@ -586,8 +607,10 @@ const CTX = {
     resetY: 32,      // the reset labels
     plotTop: 44,
     plotBottom: 244,
-    height: 272,
-    maxSlot: 64,     // a bar slot never gets wider than this, so a short session does not get fat bars
+    sentY: 258,      // the "sent" numbers under the bars
+    payY: 272,       // the "you pay for" numbers
+    height: 296,
+    maxSlot: 96,     // a bar slot never gets wider than this, so a short session does not get fat bars
     charWidth: 6.2,  // rough width of one character of the 11-unit label font, to avoid overlapping labels
 };
 
@@ -621,6 +644,8 @@ function barTip(bar) {
         `Cache read: ${fmt(bar.cacheRead)}`,
         `Cache write: ${fmt(bar.cacheWrite)}`,
         `Uncached: ${fmt(bar.input)}`,
+        `Sent: ${fmt(bar.totalInput)}`,
+        `You pay for: ${payText(bar.pay)}`,
     ];
     if (bar.reset) lines.push(bar.reset.label);
     return lines.join("\n");
@@ -631,8 +656,11 @@ function contextChart(ctx) {
     const plotW = CTX.width - CTX.left - CTX.right;
     const plotH = CTX.plotBottom - CTX.plotTop;
     const slot = Math.min(plotW / bars.length, CTX.maxSlot);
-    const barW = Math.max(1, slot * 0.7);
-    const { top, step } = niceScale(ctx.maxTotalInput);
+    // Two bars per request: what was sent, then what is paid for.
+    const barW = Math.max(1, slot * 0.38);
+    const barGap = Math.min(2, slot * 0.05);
+    const sentX = (i) => xOf(i) + (slot - 2 * barW - barGap) / 2;
+    const { top, step } = niceScale(bars.reduce((m, b) => Math.max(m, b.pay ?? 0), ctx.maxTotalInput));
     const yOf = (tokens) => CTX.plotBottom - (tokens / top) * plotH;
     const xOf = (i) => CTX.left + i * slot;
 
@@ -642,7 +670,8 @@ function contextChart(ctx) {
         ? `Cache resets: ${resets.map(b => `request ${b.number}, ${b.reset.label.replace("Cache reset: ", "")}`).join("; ")}.`
         : "No cache reset.";
     g.setAttribute("aria-label",
-        `${plural(bars.length, "main-thread request")}, the largest sent ${fmt(ctx.maxTotalInput)} tokens. ${resetText}`);
+        `${plural(bars.length, "main-thread request")}, the largest sent ${fmt(ctx.maxTotalInput)} tokens. `
+        + `Sent and you pay for, per request: ${bars.map(b => `${b.number}: ${fmt(b.totalInput)} and ${payText(b.pay)}`).join("; ")}. ${resetText}`);
 
     // Grid lines and y axis labels.
     for (let v = 0; v <= top; v += step) {
@@ -650,7 +679,7 @@ function contextChart(ctx) {
         g.append(svg("line", { x1: CTX.left, y1: y, x2: CTX.width - CTX.right, y2: y, class: v === 0 ? "cost-ctx-axis" : "cost-ctx-grid" }));
         g.append(svg("text", { x: CTX.left - 6, y: y + 4, class: "cost-ctx-tick", "text-anchor": "end" }, fmt(v)));
     }
-    g.append(svg("text", { x: 14, y: (CTX.plotTop + CTX.plotBottom) / 2, class: "cost-ctx-caption", "text-anchor": "middle", transform: `rotate(-90 14 ${(CTX.plotTop + CTX.plotBottom) / 2})` }, "tokens sent"));
+    g.append(svg("text", { x: 14, y: (CTX.plotTop + CTX.plotBottom) / 2, class: "cost-ctx-caption", "text-anchor": "middle", transform: `rotate(-90 14 ${(CTX.plotTop + CTX.plotBottom) / 2})` }, "tokens"));
     g.append(svg("text", { x: CTX.left + plotW / 2, y: CTX.height - 6, class: "cost-ctx-caption", "text-anchor": "middle" }, "Main-thread requests, in order"));
 
     // Prompt dividers and labels. A label that would run into the next prompt is shortened to the
@@ -671,9 +700,9 @@ function contextChart(ctx) {
         }
     });
 
-    // The bars, bottom to top: cache read, cache write, uncached (the order of Panel 1's breakpoint bar).
+    // The bars, bottom to top: cache read, cache write, uncached (the order of the breakpoint bar in "One request up close").
     bars.forEach((bar, i) => {
-        const x = xOf(i) + (slot - barW) / 2;
+        const x = sentX(i);
         let base = CTX.plotBottom;
         for (const [key, tokens] of [["read", bar.cacheRead], ["write", bar.cacheWrite], ["uncached", bar.input]]) {
             if (!tokens) continue;
@@ -681,7 +710,12 @@ function contextChart(ctx) {
             g.append(svg("rect", { x, y: base - h, width: barW, height: h, class: `cost-fill-${key}` }));
             base -= h;
         }
+        if (bar.pay) {
+            const h = (bar.pay / top) * plotH;
+            g.append(svg("rect", { x: x + barW + barGap, y: CTX.plotBottom - h, width: barW, height: h, class: "cost-fill-pay" }));
+        }
     });
+    appendBarNumbers(g, bars, slot, xOf);
 
     // Reset markers: a dashed line down to the bar, a marker, and a text label on its own row (the
     // prompt labels have the row above). The label goes between the previous label (or marker) and the
@@ -690,7 +724,7 @@ function contextChart(ctx) {
     const resetBars = bars.map((bar, i) => ({ bar, x: xOf(i) + slot / 2 })).filter(r => r.bar.reset);
     const placed = placeResetLabels(resetBars.map(r => ({ x: r.x, label: r.bar.reset.label })), { width: CTX.width, charWidth: CTX.charWidth, left: CTX.left });
     resetBars.forEach(({ bar, x: cx }, k) => {
-        g.append(svg("line", { x1: cx, y1: CTX.resetY + 4, x2: cx, y2: yOf(bar.totalInput) - 2, class: "cost-ctx-reset-line" }));
+        g.append(svg("line", { x1: cx, y1: CTX.resetY + 4, x2: cx, y2: yOf(Math.max(bar.totalInput, bar.pay ?? 0)) - 2, class: "cost-ctx-reset-line" }));
         g.append(svg("path", { d: `M${cx - 5},${CTX.resetY + 3} L${cx + 5},${CTX.resetY + 3} L${cx},${CTX.resetY + 10} z`, class: "cost-ctx-reset-mark" }));
         const p = placed[k];
         if (p) g.append(svg("text", { x: p.anchorX, y: CTX.resetY, class: "cost-ctx-reset-label", "text-anchor": p.anchor }, p.text));
@@ -705,6 +739,23 @@ function contextChart(ctx) {
     return g;
 }
 
+// The two numbers of each request under its bars: in full when they fit the slot, else in thousands,
+// else not at all (the bar tooltips and the chart's aria-label always have them).
+function appendBarNumbers(g, bars, slot, xOf) {
+    const short = (n) => (n < 1000 ? String(Math.round(n)) : `${(n / 1000).toFixed(n < 10000 ? 1 : 0)}k`);
+    const texts = (format) => bars.map(b => [format(b.totalInput), b.pay === null ? "-" : format(b.pay)]);
+    const fits = (list) => list.every(pair => pair.every(t => t.length * CTX.charWidth + 4 <= slot));
+    const list = [texts(n => fmt(Math.round(n))), texts(short)].find(fits);
+    if (!list) return;
+    g.append(svg("text", { x: CTX.left - 6, y: CTX.sentY, class: "cost-ctx-tick", "text-anchor": "end" }, "Sent"));
+    g.append(svg("text", { x: CTX.left - 6, y: CTX.payY, class: "cost-ctx-pay-num", "text-anchor": "end" }, "You pay for"));
+    list.forEach(([sent, pay], i) => {
+        const x = xOf(i) + slot / 2;
+        g.append(svg("text", { x, y: CTX.sentY, class: "cost-ctx-sent-num", "text-anchor": "middle" }, sent));
+        g.append(svg("text", { x, y: CTX.payY, class: "cost-ctx-pay-num", "text-anchor": "middle" }, pay));
+    });
+}
+
 function contextLegend() {
     const legend = el("ul", "cost-legend");
     const item = (swatchClass, text) => {
@@ -712,10 +763,16 @@ function contextLegend() {
         li.append(el("span", swatchClass), el("span", null, text));
         return li;
     };
+    const sentTitle = el("li", "cost-legend-item", "Sent:");
+    const payTip = el("li", "cost-legend-item");
+    payTip.append(info(TIPS.pay));
     legend.append(
+        sentTitle,
         item("cost-swatch cost-fill-read", "Cache read"),
         item("cost-swatch cost-fill-write", "Cache write"),
         item("cost-swatch cost-fill-uncached", "Uncached"),
+        item("cost-swatch cost-fill-pay", "You pay for"),
+        payTip,
         item("cost-ctx-swatch-prompt", "Prompt starts"),
         item("cost-ctx-swatch-reset", "Cache reset"),
     );

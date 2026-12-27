@@ -9,6 +9,8 @@ With Coding Agent Explorer, you can:
 - Track token usage, model selection, and time-to-first-token
 - Follow the conversation as a readable chat-style feed, and filter it to the main thread or one subagent
 - See how a run spreads over agents in the Agent Timeline: the main agent as a spine, each subagent as a branch from its start to its report
+- See how big each request is on the Context page, with an estimate of what fills it: tools, system prompt, CLAUDE.md, history and more
+- See where the tokens of a session went on the Cost page, and what the cache saved
 - Compare the current Anthropic models and their key parameters on the Models page: context window, max output, effort levels, thinking modes and lifecycle
 - Capture and inspect MCP tool calls between Claude Code and HTTP-based MCP servers
 - Monitor Claude Code hook events alongside API traffic
@@ -36,7 +38,7 @@ The blog posts walk through what the tool shows, with screenshots:
 
 ## Dashboard
 
-The dashboard offers four views for inspecting your coding agent's activity: HTTP Inspector, Conversation View, Agent Timeline, and MCP Observer. A Models page gives an overview of the current Anthropic models.
+The dashboard offers several views for inspecting your coding agent's activity: HTTP Inspector, Conversation View, Agent Timeline, Context, Cost, and MCP Observer. A Models page gives an overview of the current Anthropic models, and a Token lab page has small tools for trying things out.
 
 <img src="docs/images/Coding_Agent_Explorer_Main_Page.png" alt="Coding Agent Explorer - Main Page" width="800">
 
@@ -61,6 +63,18 @@ The Agent Timeline shows how a Claude Code run spreads across the main agent and
 The main agent runs down the left as the spine. Each subagent gets its own branch, from the request that started it to the request where it reported back, so subagents that run in parallel sit side by side. A row shows the prompt where it changes, and otherwise the names of the tools that just ran. Click a dot to open that request in the Conversation View, or a branch to see only that subagent's conversation. The timeline shows what is in the buffer, so click **Clear**, run a prompt, and explore the result.
 
 <img src="docs/images/Agentic-timeline.png" alt="Agent Timeline" width="800">
+
+## Context
+
+The Context page shows how big each request is: one bar per main-thread request, grouped by prompt and updated live, with the exact number of tokens sent. The colours show what fills the request: tools, system prompt, CLAUDE.md, skills and reminders, history, and the current prompt. The API reports only the total, so the split is an estimate. Hover or click a bar for the numbers.
+
+<img src="docs/images/Context-window.png" alt="Context page: one bar per request, coloured by what fills it" width="800">
+
+## Cost
+
+The Cost page shows where the tokens of a session went and what the cache saved. Follow one request through the API and its cache, find your most expensive prompts, and see where the cache was reset. "You pay for" converts cache reads, cache writes and output into tokens at the model's normal input price, so you can compare requests to the same model directly.
+
+<img src="docs/images/Token-cost.png" alt="Cost page: one request through the API and its cache, and what you pay for it" width="800">
 
 ## Models
 
@@ -170,11 +184,13 @@ Then use Claude Code as you normally would.
 
 Open [https://localhost:5001](https://localhost:5001) in your browser. The app does not open it for you, except when you start it from Visual Studio.
 
-You will see four views, a Models page, a Token lab page and a settings page:
+You will see these views and pages:
 
 - **HTTP Inspector** - Table view of all proxied requests with headers, bodies, SSE events, and timing details
 - **Conversation View** - Chat-style display showing messages, tool use, and responses, with an agent filter (All, Main thread, one entry per subagent)
 - **Agent Timeline** - Git-graph view of a run: the main agent as a spine, each subagent as a branch from its start to its report (see [Agent Timeline](#agent-timeline))
+- **Context** - One bar per request, showing how big it is and what fills it (see [Context](#context))
+- **Cost** - Where the tokens of a session went, and what the cache saved (see [Cost](#cost))
 - **Models** - Overview of the current Anthropic models and their key parameters (see [Models](#models))
 - **Token lab** - Count one text on every model, and run one prompt at every effort level (see [Token lab](#token-lab))
 - **MCP Observer** - Dedicated view for inspecting MCP server traffic (see below)
@@ -294,116 +310,34 @@ Then open a command prompt in the demo folder, run `EnableProxy.bat` and start `
 
 ## HookAgent
 
-HookAgent is a small companion CLI tool that acts as a [Claude Code hook](https://code.claude.com/docs/en/hooks) command. It bridges Claude Code's hook system and the CodingAgentExplorer dashboard, letting you see every hook event (session start/end, tool calls, permission requests, notifications, and more) appear in the conversation view in real time.
+HookAgent is a small companion CLI tool that runs as a [Claude Code hook](https://code.claude.com/docs/en/hooks) command. It sends hook events (session start and end, tool calls, permission requests and more) to the dashboard, where they appear in the Conversation View next to the API requests. It only observes: if the dashboard is not running, it exits silently and Claude Code carries on.
 
-> Read more: [Exploring Claude Code Hooks with the Coding Agent Explorer (.NET)](https://nestenius.se/ai/exploring-claude-code-hooks-with-the-coding-agent-explorer-net/)
+For how hooks work and a full walkthrough, read [Exploring Claude Code Hooks with the Coding Agent Explorer (.NET)](https://nestenius.se/ai/exploring-claude-code-hooks-with-the-coding-agent-explorer-net/).
 
-### How it works
+<img src="docs/images/coding-agent-explorer-hook-events.png" alt="Hook Events in Conversation View" width="800">
 
-<img src="docs/images/coding-agent-HookAgent.png" alt="HookAgent architecture diagram" width="700">
+### Setup
 
-Claude Code invokes hook commands by writing a JSON payload to **stdin** and reading the exit code and stdout/stderr on completion. HookAgent:
+1. Build both projects: `publish.bat` on Windows, `bash publish.sh` on macOS and Linux.
+2. Copy the `Published/HookAgent/` folder into the folder where you run `claude`.
+3. Copy the sample settings to `.claude/settings.json` in the same folder. If you already have that file, add the `hooks` section to it instead.
+   - Windows: `HookAgent/Sample-Settings-Windows/settings.json`
+   - macOS and Linux: `HookAgent/Sample-Settings-LinuxMacOS/settings.json`
+4. Start Coding Agent Explorer, then run `claude` from that folder.
 
-1. Reads the JSON payload from stdin
-2. Collects Claude Code environment variables (`CLAUDE_PROJECT_DIR`, `CLAUDE_ENV_FILE`, etc.)
-3. POSTs everything to the dashboard at `http://localhost:5000/api/hook-event`
-4. Relays the server's `exitCode`, `stdout`, and `stderr` back to Claude Code
-5. Exits silently with code 0 if the dashboard is not running, so it never blocks Claude Code
-
-### Setup on Windows
-
-**Step 1:** Run `publish.bat` to build both projects.
-
-**Step 2:** Put `HookAgent.exe` where Claude Code can run it. Pick one:
-
-- **In the project (simplest):** copy `Published\HookAgent\` into the working directory where you run `claude`, as shown below. The sample settings already point to it.
-- **One fixed location:** copy `Published\HookAgent\` once to a folder such as `C:\Tools\HookAgent\`, and change every `command` in `.claude\settings.json` to the full path, for example `C:/Tools/HookAgent/HookAgent.exe`. You then need no copy per project.
-
-```
-C:\MyProject\
-  HookAgent\
-    HookAgent.exe
-  .claude\
-    settings.json
-```
-
-**Step 3:** Copy `HookAgent\Sample-Settings-Windows\settings.json` from the repo to `.claude\settings.json` in the working directory. This registers HookAgent for 31 of the 33 Claude Code hook events (see [Hook events captured](#hook-events-captured)).
-
-**Step 4:** Start CodingAgentExplorer, then run `claude` from the working directory. Hook events appear in the Conversation View alongside API requests.
-
-### Setup on macOS / Linux
-
-**Step 1:** Run `bash publish.sh` to build both projects for your platform.
-
-**Step 2:** Put `HookAgent` where Claude Code can run it. Pick one:
-
-- **In the project (simplest):** copy `Published/HookAgent/` into the working directory where you run `claude`, as shown below. The sample settings already point to it.
-- **One fixed location:** copy `Published/HookAgent/` once to a folder such as `/opt/hookagent/`, and change every `command` in `.claude/settings.json` to the full path, for example `/opt/hookagent/HookAgent`. You then need no copy per project.
-
-```
-~/MyProject/
-  HookAgent/
-    HookAgent
-  .claude/
-    settings.json
-```
-
-**Step 3:** Copy `HookAgent/Sample-Settings-LinuxMacOS/settings.json` from the repo to `.claude/settings.json` in the working directory. This registers HookAgent for 31 of the 33 Claude Code hook events (see [Hook events captured](#hook-events-captured)).
-
-**Step 4:** Start CodingAgentExplorer, then run `claude` from the working directory. Hook events appear in the Conversation View alongside API requests.
-
-### Assumptions in the sample settings
-
-The sample `settings.json` files assume the following. Change the file if your setup differs.
-
-- **HookAgent is in the folder where you start `claude`.** The command path is `${CLAUDE_PROJECT_DIR}/HookAgent/HookAgent.exe` (`HookAgent` without `.exe` on macOS and Linux). `${CLAUDE_PROJECT_DIR}` is the folder where the session started, so the hooks keep working when the agent changes folder. If you put HookAgent somewhere else, use the full path instead.
-- **The dashboard runs at `http://localhost:5000`.** That address is built into HookAgent. If the dashboard is not running, HookAgent exits silently with code 0 and Claude Code carries on.
-- **Hooks run synchronously** (`"async": false`), so Claude Code waits for HookAgent on each event. Only `MessageDisplay` is async, because it fires while text streams. Add `"async": true` to any entry if you only observe and do not need exact ordering.
-- **Tool events match every tool** (`"matcher": ".*"`). Narrow the matcher to watch only some tools.
-- **31 of the 33 hook events are registered**, as of Claude Code 2.1.318. `WorktreeCreate` and `WorktreeRemove` are left out because a hook for them replaces git's own worktree handling (Claude Code reads the hook's stdout as the worktree path, and HookAgent is an observer that prints nothing). `FileChanged` is registered for `.env` and `.envrc`; it only fires for the literal file names in its matcher, so change them to the files you want to watch. If your Claude Code version does not know an event, remove its entry.
-- **HookAgent runs without a shell.** Keep `"args": []` in each entry: it makes Claude Code start the program directly, so spaces in the path are fine and Windows does not need Git Bash for the hooks.
-### Verify it works
-
-Test HookAgent manually before starting a Claude Code session:
+To test HookAgent without Claude Code, run this in Bash (leave out `.exe` on macOS and Linux). A `UserPromptSubmit` event should appear in the Conversation View:
 
 ```bash
 echo '{"hook_event_name":"UserPromptSubmit","session_id":"test"}' | HookAgent/HookAgent.exe
 ```
 
-If the dashboard is running, a `UserPromptSubmit` event appears in the Conversation View immediately. If the dashboard is not running, the command exits silently with code 0.
+### Good to know
 
-### Example
-
-<img src="docs/images/coding-agent-explorer-hook-events.png" alt="Hook Events in Conversation View" width="800">
-
-Hook events appear inline in the Conversation View, interleaved with API requests in chronological order. Each event shows the event type, timestamp, session, and any stdout returned by the dashboard.
-
-### Hook events captured
-
-| Event | When it fires |
-|---|---|
-| `SessionStart` / `SessionEnd` | Claude Code session begins or resumes / terminates |
-| `Setup` | `--init-only`, or `--init` / `--maintenance` with `-p` |
-| `UserPromptSubmit` | User submits a prompt |
-| `UserPromptExpansion` | A typed command expands into a prompt |
-| `PreToolUse` | Before any tool call executes |
-| `PermissionRequest` / `PermissionDenied` | Claude Code asks for permission / auto mode denies a tool call |
-| `PostToolUse` / `PostToolUseFailure` | After a tool call succeeds / fails |
-| `PostToolBatch` | After a batch of parallel tool calls, before the next model call |
-| `MessageDisplay` | While assistant text is displayed (runs with `async: true`) |
-| `Stop` / `StopFailure` | Claude finishes responding / the turn ends on an API error |
-| `SubagentStart` / `SubagentStop` | A subagent is spawned or finishes |
-| `TaskCreated` / `TaskCompleted` / `TeammateIdle` | Task and agent team events |
-| `Notification` | Claude Code sends a notification |
-| `FileChanged` | A watched file (matcher: `.env\|.envrc`) changes on disk |
-| `PreCompact` / `PostCompact` | Before / after context compaction |
-| `PreModelSwitch` / `PostModelSwitch` | Before / after the model changes |
-| `InstructionsLoaded` | A `CLAUDE.md` file or rule is loaded into context |
-| `ConfigChange` | A settings file changes during the session |
-| `CwdChanged` / `DirectoryAdded` | The working directory changes / `/add-dir` adds a directory |
-| `Elicitation` / `ElicitationResult` | An MCP server asks for user input / the user answered |
-
-Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` replace git's own worktree handling, so a hook that only observes would break worktree creation. `FileChanged` needs literal file names as matchers, so one catch-all entry makes no sense. The list matches Claude Code 2.1.318; if your version does not know an event, remove its entry from `settings.json`. All hooks run synchronously (`async: false`) so the order in the timeline is exact, except `MessageDisplay`, which fires while text streams and runs in the background. For pure observation you can set `async: true` on any entry.
+- **Events:** the sample settings register 31 of the 33 hook events, as of Claude Code 2.1.318. `WorktreeCreate` and `WorktreeRemove` are left out, because a hook for them replaces git's own worktree handling. If your version does not know an event, remove its entry.
+- **Order:** Claude Code waits for HookAgent on each event, so the order is exact. Only `MessageDisplay` runs in the background. Set `"async": true` on an entry if you do not need the exact order.
+- **Watched files:** `FileChanged` fires only for `.env` and `.envrc`. Change its matcher to watch other files.
+- **Paths:** keep `"args": []` in each entry. It starts HookAgent without a shell, so paths with spaces work. To share one copy between projects, use its full path in every `command`.
+- **Address:** HookAgent always sends to `http://localhost:5000`.
 
 ## Architecture
 
@@ -445,12 +379,14 @@ Three events are left out on purpose. `WorktreeCreate` and `WorktreeRemove` repl
 │       ├── inspector/                  # HTTP Inspector view
 │       ├── conversation/               # Conversation view
 │       ├── timeline/                   # Agent Timeline view
+│       ├── context/                    # Context page
+│       ├── cost/                       # Cost page
 │       ├── models/                     # Models page
 │       ├── token-lab/                  # Token lab page
 │       ├── mcp/                        # MCP Observer view
 │       ├── settings/                   # Settings page (API upstream)
 │       ├── css/                        # Stylesheets
-│       └── js/                         # Dashboard, conversation, timeline and models scripts, shared navigation bar
+│       └── js/                         # Scripts for the pages, and the shared navigation bar
 └── HookAgent/                          # Single-file CLI tool for Claude Code hooks
 ```
 
@@ -484,6 +420,7 @@ consultant and trainer from Göteborg, Sweden, specializing in authentication, i
 ## Other Projects by the Author
 
 - [CloudDebugger](https://github.com/tndata/CloudDebugger) - A .NET web application designed to explore and learn about various Azure services and features, including authentication, configuration, networking, and more.
+- [Container Layer Explorer](https://github.com/tndata/ContainerLayerExplorer) - A local .NET web app that shows what each layer of a Docker or OCI image adds, changes or deletes, and which files a container gets in the end.
 
 ## Want to learn more about AI agents?
 
@@ -493,7 +430,9 @@ Would you like the talk at your conference, user group or company? [Get in touch
 
 ## What About Other Coding Agents?
 
-Coding Agent Explorer currently supports [Claude Code](https://code.claude.com/docs) with the Anthropic API. Support for additional coding agents may be added in the future.
+Coding Agent Explorer is built for the [Claude Code](https://code.claude.com/docs) CLI and reads the Anthropic Messages API. Agents that use other APIs, such as the OpenAI API, are not supported.
+
+Claude Desktop (the Code tab) and GitHub Copilot Chat in Visual Studio 2026 can also send their Anthropic API traffic through the proxy, but not every feature has been tested with them. I plan to write a blog post on how to set them up.
 
 ## License
 

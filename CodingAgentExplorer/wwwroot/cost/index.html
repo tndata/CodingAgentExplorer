@@ -39,25 +39,20 @@
                 <p class="cost-explain">What this session sent, what the model thought, and what came back, in the tokens the API reported.</p>
                 <div class="cost-panel-body" id="tokensBody"></div>
             </section>
+            <section class="cost-panel" id="panelRequest">
+                <h2 id="requestTitle">One request up close</h2>
+                <p class="cost-explain">How a single request passes through the API and its cache, and what you pay for it.</p>
+                <div class="cost-panel-body" id="requestBody"></div>
+            </section>
+            <section class="cost-panel" id="panelPrompts">
+                <h2 id="promptsTitle">Your prompts</h2>
+                <p class="cost-explain">What each prompt sent, and what you pay for it.</p>
+                <div class="cost-panel-body" id="promptsBody"></div>
+            </section>
             <section class="cost-panel" id="panelContext">
-                <h2>How did my main context grow?</h2>
-                <p class="cost-explain">Each bar is one request, as tall as everything it sent, coloured by how much came from the cache.</p>
+                <h2>What did the cache save?</h2>
+                <p class="cost-explain">For each request: everything it sent, coloured by how much came from the cache, next to what you pay for.</p>
                 <div class="cost-panel-body" id="contextBody"></div>
-            </section>
-            <section class="cost-panel" id="panelSubagents">
-                <h2>What did delegating to subagents do?</h2>
-                <p class="cost-explain">How the work and the tokens were split between the main thread and its subagents.</p>
-                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
-            </section>
-            <section class="cost-panel" id="panelToolResults">
-                <h2>What filled up my context?</h2>
-                <p class="cost-explain">The largest tool results, and how many later requests carried them along.</p>
-                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
-            </section>
-            <section class="cost-panel" id="panelSettings">
-                <h2>Which settings shaped this session?</h2>
-                <p class="cost-explain">The model, effort, thinking, cache and tools, as sent in the requests.</p>
-                <div class="cost-panel-body"><p class="cost-placeholder">Not built yet.</p></div>
             </section>
         </div>
     </main>

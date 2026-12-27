@@ -10,11 +10,11 @@
 import assert from "node:assert/strict";
 import {
     PROMPT_WORDS_LENGTH, RESET_MIN_LOST, TOP_PROMPTS, breakdownOf, buildPrompts, cacheResetOf, contextChartOf, describeCaching,
-    listSessions, placeResetLabels, requestRowsOf, summarizeSession, timeOf,
+    describePay, listSessions, placeResetLabels, requestRowsOf, summarizeSession, timeOf,
 } from "../CodingAgentExplorer/wwwroot/js/cost-model.js";
 import {
     MIN_PAIR_CHARS, MIN_RATIO_PAIRS, cacheReadMultiplierOf, cachingEffect, estimateSize, measureCharsPerToken,
-    messageCharsOf, requestTokens, totalInput, usageDetailsOf,
+    messageCharsOf, requestCost, requestTokens, totalInput, usageDetailsOf,
 } from "../CodingAgentExplorer/wwwroot/js/tokens.js";
 
 let passed = 0;
@@ -355,7 +355,7 @@ test("estimateSize uses the ratio when there is one, else characters", () => {
     assert.deepEqual(estimateSize(1000, 0), { value: 1000, unit: "characters" });
 });
 
-// ---------- Panel 1 ----------
+// ---------- Totals, one request and prompts ----------
 
 // Prompt 1: a question with two tool turns. A subagent runs under prompt 2.
 function realisticSession() {
@@ -470,7 +470,7 @@ test("the same text with a new prompt id is a new prompt, in the chart and in th
     assert.deepEqual(s.context.bars.map(b => b.promptNumber), [1, 2, 3, 4, 5]);
     assert.ok(s.context.bars.every(b => b.promptStart));
     assert.equal(s.promptCount, 5);
-    assert.deepEqual(s.topPrompts.map(p => p.number), [5, 4, 3, 2, 1]); // the largest first
+    assert.deepEqual(s.topPrompts.map(p => p.number), [1, 2, 3, 4, 5]); // in prompt order
     assert.ok(s.topPrompts.every(p => p.requestCount === 1));
 });
 
@@ -521,20 +521,22 @@ test("title and suggestion requests without a prompt id do not start a prompt be
     assert.deepEqual(promptNumbersOf([a, side, title, b]), [1, 2]);
 });
 
-test("top prompts: most expensive first, total input + output, subagents included, largest request", () => {
+test("top prompts: in prompt order, with sent and pay, subagents included, largest request", () => {
     const list = realisticSession();
     const s = summarizeSession(listSessions(list)[0]);
     const p2 = (6 + 50 + 21300 + 90) + (10 + 30000 + 0 + 500) + (5 + 600 + 30000 + 200);
     const p1 = (4 + 20000 + 0 + 120) + (3 + 900 + 20000 + 80) + (3 + 400 + 20900 + 300);
-    assert.deepEqual(s.topPrompts.map(p => p.number), [2, 1]);
-    assert.equal(s.topPrompts[0].tokens, p2);
-    assert.equal(s.topPrompts[1].tokens, p1);
-    assert.equal(s.topPrompts[0].requestCount, 3);
-    assert.equal(s.topPrompts[0].text, "Now check which NuGet packages are out of date");
+    assert.deepEqual(s.topPrompts.map(p => p.number), [1, 2]);
+    assert.equal(s.topPrompts[0].tokens, p1);
+    assert.equal(s.topPrompts[1].tokens, p2);
+    assert.equal(s.topPrompts[1].sent, (6 + 50 + 21300) + (10 + 30000) + (5 + 600 + 30000));
+    assert.equal(s.topPrompts[1].pay, list.slice(3).reduce((n, r) => n + requestCost(r).pay, 0));
+    assert.equal(s.topPrompts[1].requestCount, 3);
+    assert.equal(s.topPrompts[1].text, "Now check which NuGet packages are out of date");
     // The largest single request under prompt 2 is the subagent's second request.
-    assert.equal(s.topPrompts[0].largest.tokens, 5 + 600 + 30000);
-    assert.equal(s.topPrompts[0].largest.requestId, list[5].id);
-    assert.deepEqual(Object.keys(s.topPrompts[0].largest).sort(), ["model", "requestId", "tokens"]);
+    assert.equal(s.topPrompts[1].largest.tokens, 5 + 600 + 30000);
+    assert.equal(s.topPrompts[1].largest.requestId, list[5].id);
+    assert.deepEqual(Object.keys(s.topPrompts[1].largest).sort(), ["model", "requestId", "tokens"]);
     assert.equal(s.promptCount, 2);
 });
 
@@ -545,7 +547,7 @@ test(`top prompts keeps only the ${TOP_PROMPTS} most expensive`, () => {
     }
     const s = summarizeSession(listSessions(list)[0]);
     assert.equal(s.topPrompts.length, TOP_PROMPTS);
-    assert.deepEqual(s.topPrompts.slice(0, 3).map(p => p.number), [12, 11, 10]);
+    assert.deepEqual(s.topPrompts.slice(0, 3).map(p => p.number), [3, 4, 5]); // the two cheapest dropped, prompt order
     assert.equal(s.promptCount, 12);
 });
 
@@ -555,6 +557,52 @@ test("the prompt text is cut to its first words", () => {
     assert.ok(s.topPrompts[0].text.length <= PROMPT_WORDS_LENGTH + 1);
     assert.ok(s.topPrompts[0].text.endsWith("\u2026"));
     assert.equal(s.topPrompts[0].fullText, long);
+});
+
+// A Haiku 5.5 request with a 5-minute cache write.
+function haiku(input, cacheWrite, cacheRead, output, messages) {
+    return req({
+        model: "claude-haiku-5-5", messages, usage: { input, cacheWrite, cacheRead, output },
+        startExtra: { cache_creation: { ephemeral_5m_input_tokens: cacheWrite, ephemeral_1h_input_tokens: 0 } },
+    });
+}
+
+test("you pay for: uncached + write x1.25 (1 h x2) + read x the model's multiplier + output x5", () => {
+    const c = requestCost(haiku(10, 1000, 20000, 100));
+    assert.equal(c.pay, 10 + 1250 + 2000 + 500);
+    assert.equal(c.withoutCache, 21010 + 500);
+    const hour = req({ usage: { input: 0, cacheWrite: 1000, cacheRead: 10000, output: 0 }, startExtra: { cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 1000 } } });
+    assert.equal(requestCost(hour).pay, 2000 + 500); // Sonnet 5.5 reads at 0.05
+    // Thinking is inside the output and not added again.
+    const thinking = req({ model: "claude-haiku-5-5", usage: { input: 0, cacheWrite: 0, cacheRead: 0, output: 100 }, deltaExtra: { output_tokens_details: { thinking_tokens: 80 } } });
+    assert.equal(requestCost(thinking).pay, 500);
+    assert.equal(requestCost(req({ model: "some-other-model" })), null);
+    assert.equal(requestCost(req({ noUsage: true })), null);
+});
+
+test("the per-request and per-prompt numbers add up to the caching line's", () => {
+    const list = [haiku(10, 40000, 0, 100, [userText("one")]), haiku(10, 500, 40000, 100, [userText("two")])];
+    const s = summarizeSession(listSessions(list)[0]);
+    assert.equal(s.rows.reduce((n, r) => n + r.pay, 0), s.caching.withCache);
+    assert.equal(s.topPrompts.reduce((n, p) => n + p.pay, 0), s.caching.withCache);
+    assert.equal(s.rows.reduce((n, r) => n + r.withoutCache, 0), s.caching.withoutCache);
+    assert.deepEqual(s.context.bars.map(b => b.pay), s.rows.map(r => r.pay));
+});
+
+test("an unknown price gives null for the request and its whole prompt, never a partial sum", () => {
+    const list = [haiku(10, 100, 0, 5, [userText("one")]), req({ model: "some-other-model", messages: [userText("one")] }), haiku(10, 100, 0, 5, [userText("two")])];
+    const s = summarizeSession(listSessions(list)[0]);
+    assert.deepEqual(s.rows.map(r => r.pay === null), [false, true, false]);
+    assert.deepEqual(s.topPrompts.map(p => p.pay === null), [true, false]);
+});
+
+test("the pay line: cheaper, more, the same, unknown", () => {
+    const line = (pay, withoutCache) => describePay({ totalInput: 51923, pay, withoutCache }).comparison;
+    assert.equal(line(10000, 48000), "4.8x cheaper");
+    assert.equal(line(13000, 10000), "1.3x more");
+    assert.equal(line(10001, 10000), "same as without a cache");
+    assert.equal(line(null, null), null);
+    assert.deepEqual(describePay({ totalInput: 7, pay: null, withoutCache: null }), { sent: 7, pay: null, comparison: null });
 });
 
 test("request rows: one per request with usage, numbered in the session, subagents numbered in order", () => {
@@ -587,6 +635,11 @@ function liveSession() {
 test("cache read multipliers per model, with date suffix and [1m] tag ignored; unknown models give null", () => {
     assert.equal(cacheReadMultiplierOf("claude-sonnet-5-5"), 0.05);
     assert.equal(cacheReadMultiplierOf("claude-opus-5-5[1m]"), 0.05);
+    for (const id of ["claude-opus-5-6", "claude-sonnet-5-6"]) {
+        assert.equal(cacheReadMultiplierOf(id), 0.05);
+        assert.equal(cacheReadMultiplierOf(`${id}[1m]`), 0.05);
+        assert.equal(cacheReadMultiplierOf(`${id}-20261201`), 0.05);
+    }
     assert.equal(cacheReadMultiplierOf("claude-fable-5-2"), 0.025);
     assert.equal(cacheReadMultiplierOf("claude-mythos-5-1"), 0.025);
     assert.equal(cacheReadMultiplierOf("claude-haiku-4-5-20251001"), 0.1);
@@ -664,7 +717,7 @@ test("the summary includes the measured ratio and the caching effect", () => {
     assert.equal(s.ratios.get("claude-sonnet-5-5").ratio, 4);
 });
 
-// ---------- Panel 2: context growth and cache resets ----------
+// ---------- What did the cache save?: context growth and cache resets ----------
 
 test("normal growth is not a reset: each request reads what the previous one read plus wrote", () => {
     const ctx = contextChartOf(listSessions(realisticSession())[0].requests);
@@ -701,6 +754,37 @@ test("a reset with the same model says the cause is unknown", () => {
     // A missing model name is not counted as a model change.
     assert.equal(cacheResetOf([{ ...prev, model: null }], row).cause, "unknown");
     assert.equal(cacheResetOf([prev], { ...row, model: null }).cause, "unknown");
+});
+
+// A /compact, with the numbers from a live session (2026-12-26): the summary request reads everything,
+// the next request still reads the start (tools and system prompt) and writes the summary.
+function compactedSession({ header, model = "claude-haiku-5-5", askForSummary = true } = {}) {
+    const ask = askForSummary ? "CRITICAL: Respond with TEXT ONLY. Do NOT call any tools." : "two";
+    const list = [
+        req({ model: "claude-haiku-5-5", messages: [userText("one")], usage: { input: 4, cacheWrite: 12994, cacheRead: 36286, output: 114 } }),
+        req({ model: "claude-haiku-5-5", messages: [userText("one"), { role: "assistant", content: "a" }, userText(ask)], usage: { input: 1895, cacheWrite: 116, cacheRead: 49280, output: 787 } }),
+        req({ model, messages: [userText("This session is being continued from a previous conversation."), userText("Hi!")], usage: { input: 2, cacheWrite: model === "claude-haiku-5-5" ? 8030 : 37710, cacheRead: model === "claude-haiku-5-5" ? 29680 : 0, output: 49 } }),
+        req({ model, messages: [userText("This session is being continued from a previous conversation."), userText("Hi!"), { role: "assistant", content: "b" }, userText("three")], usage: { input: 4, cacheWrite: 34, cacheRead: 37710, output: 49 } }),
+    ];
+    if (header) list[2].requestHeaders["x-claude-code-context-compacted"] = header;
+    return contextChartOf(listSessions(list)[0].requests).bars.map(b => b.reset?.cause ?? null);
+}
+
+test("a reset after /compact says compacted, with or without Claude Code's hint header", () => {
+    assert.deepEqual(compactedSession({ header: "manual" }), [null, null, "compacted", null]);
+    assert.deepEqual(compactedSession(), [null, null, "compacted", null]);
+    assert.deepEqual(compactedSession({ header: "auto", askForSummary: false }), [null, null, "compacted", null]);
+    // No sign of a compaction: the cause stays unknown.
+    assert.deepEqual(compactedSession({ askForSummary: false }), [null, null, "unknown", null]);
+    const prev = { model: "claude-haiku-5-5", cacheRead: 49280, cacheWrite: 116 };
+    const row = { model: "claude-haiku-5-5", cacheRead: 29680, cacheWrite: 8030 };
+    assert.deepEqual(cacheResetOf([prev], row, { compacted: true }), { cause: "compacted", label: "Cache reset: compacted" });
+    // A compaction that loses nothing from the cache is not a reset.
+    assert.equal(cacheResetOf([prev], { ...row, cacheRead: 49396 }, { compacted: true }), null);
+});
+
+test("a switch to a new model right after /compact says the model changed", () => {
+    assert.deepEqual(compactedSession({ header: "manual", model: "claude-sonnet-5-5" }), [null, null, "model", null]);
 });
 
 // Main-thread rows as contextChartOf sees them, for the per-model tests: [model, cacheRead, cacheWrite].
@@ -777,7 +861,7 @@ test(`a drop just under ${RESET_MIN_LOST} tokens is not a reset, a drop of ${RES
     assert.equal(cacheResetOf([prev], { ...row, model: null, cacheRead: 20400 - 1000 })?.cause, "unknown");
 });
 
-// ---------- Panel 2: where the reset labels go ----------
+// ---------- What did the cache save?: where the reset labels go ----------
 
 const LABEL = "Cache reset: model changed"; // 26 characters
 const PLACE = { width: 1000, charWidth: 6 };
@@ -859,7 +943,7 @@ test("no main-thread request with usage gives no bars", () => {
     assert.deepEqual(contextChartOf(undefined), { bars: [], maxTotalInput: 0, subagentRequests: 0 });
 });
 
-test("the summary carries the Panel 2 chart data", () => {
+test("the summary carries the cache chart data", () => {
     const s = summarizeSession(listSessions(realisticSession())[0]);
     assert.equal(s.context.bars.length, 4);
     assert.equal(s.context.subagentRequests, 2);
