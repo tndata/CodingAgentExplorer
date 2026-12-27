@@ -1,10 +1,10 @@
 # Coding Agent Explorer
 
-A real-time .NET proxy and dashboard for inspecting Claude Code API calls. Intercept, visualize, and analyze every request and response between Claude Code and the Anthropic API.
+A real-time .NET proxy and dashboard for the Claude API. See every request and response between your coding agent and the model. It is built around the Claude Code CLI, and also works with Claude Desktop and GitHub Copilot Chat in Visual Studio 2026.
 
 With Coding Agent Explorer, you can:
 
-- See every API request and response between Claude Code and the Anthropic API in real time
+- See every API request and response between your coding agent and the Claude API in real time
 - Inspect full request/response headers, bodies, and streaming SSE events
 - Track token usage, model selection, and time-to-first-token
 - Follow the conversation as a readable chat-style feed, and filter it to the main thread or one subagent
@@ -428,11 +428,17 @@ Coding Agent Explorer was built as a teaching tool for Tore Nestenius' talk [How
 
 Would you like the talk at your conference, user group or company? [Get in touch](https://tn-data.se/contact/). If you prefer to read first, start with the blog post [Introducing the Coding Agent Explorer (.NET)](https://nestenius.se/ai/introducing-the-coding-agent-explorer-net/).
 
-## What About Other Coding Agents?
+## Which coding agents does it work with?
 
-Coding Agent Explorer is built for the [Claude Code](https://code.claude.com/docs) CLI and reads the Anthropic Messages API. Agents that use other APIs, such as the OpenAI API, are not supported.
+Coding Agent Explorer works with clients that use the Anthropic Messages API and let you set the API address.
 
-Claude Desktop (the Code tab) and GitHub Copilot Chat in Visual Studio 2026 can also send their Anthropic API traffic through the proxy, but not every feature has been tested with them. I plan to write a blog post on how to set them up.
+| Client | What works |
+|---|---|
+| [Claude Code](https://code.claude.com/docs) CLI | Everything in this README |
+| Claude Desktop (Code tab) | API traffic, in gateway mode. Support is in beta. A blog post on how to configure it is coming soon. |
+| GitHub Copilot Chat in Visual Studio 2026 | Chat, when you add an Anthropic model provider that points to this tool, with your own API key. Support is in beta. A blog post is coming soon. |
+
+This README covers the Claude Code CLI. Models hosted by GitHub do not pass through the proxy. Agents that use other APIs, such as the OpenAI API, are not supported.
 
 ## License
 
