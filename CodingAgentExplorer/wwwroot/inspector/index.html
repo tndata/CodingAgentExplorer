@@ -30,16 +30,16 @@
             <table>
                 <thead>
                     <tr>
-                        <th class="col-time">Time</th>
-                        <th class="col-method">Method</th>
-                        <th class="col-path">Path</th>
-                        <th class="col-model">Model</th>
-                        <th class="col-stream">Stream</th>
-                        <th class="col-status">Status</th>
-                        <th class="col-tokens">In / Out</th>
-                        <th class="col-cache">Cache (Create/Read)</th>
-                        <th class="col-duration">Duration</th>
-                        <th class="col-ttft">TTFT</th>
+                        <th class="col-time" title="When the request started, in your local time.">Time</th>
+                        <th class="col-method" title="HTTP method of the request.">Method</th>
+                        <th class="col-path" title="Request path and query string. Hover over a long path to see all of it.">Path</th>
+                        <th class="col-model" title="The model named in the request.">Model</th>
+                        <th class="col-stream" title="SSE: the request asked for a streamed response. Sync: it did not.">Stream</th>
+                        <th class="col-status" title="HTTP status code from the API. A stream can start with 200 and still fail later.">Status</th>
+                        <th class="col-tokens" title="Input and output tokens reported by the API. Input excludes tokens written to or read from the cache.">In / Out</th>
+                        <th class="col-cache" title="Input tokens written to the prompt cache / read from it.">Cache (Create/Read)</th>
+                        <th class="col-duration" title="Time from when the proxy forwards the request until the full response has arrived.">Duration</th>
+                        <th class="col-ttft" title="Time to first token: from when the proxy forwards the request until the first content arrives. Streamed responses only.">TTFT</th>
                     </tr>
                 </thead>
                 <tbody id="requestTableBody">

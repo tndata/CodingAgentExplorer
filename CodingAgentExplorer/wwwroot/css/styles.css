@@ -79,6 +79,13 @@ main {
     white-space: nowrap;
 }
 
+/* Headers with a tooltip. The underline takes no space, so the columns do not move. */
+.request-list th[title] {
+    cursor: help;
+    text-decoration: underline dotted 1px;
+    text-underline-offset: 3px;
+}
+
 .request-list td {
     padding: 6px 12px;
     border-bottom: 1px solid var(--border);
