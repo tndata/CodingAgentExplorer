@@ -79,11 +79,9 @@ main {
     white-space: nowrap;
 }
 
-/* Headers with a tooltip. The underline takes no space, so the columns do not move. */
+/* Headers with a tooltip. */
 .request-list th[title] {
     cursor: help;
-    text-decoration: underline dotted 1px;
-    text-underline-offset: 3px;
 }
 
 .request-list td {
@@ -110,30 +108,11 @@ main {
 .col-method { width: 60px; }
 .col-path { min-width: 150px; }
 .col-model { width: 140px; }
-.col-stream { width: 60px; }
 .col-status { width: 60px; }
 .col-tokens { width: 100px; }
 .col-cache { width: 130px; }
 .col-duration { width: 80px; }
 .col-ttft { width: 70px; }
-
-.badge {
-    display: inline-block;
-    padding: 1px 6px;
-    border-radius: 3px;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.badge-stream {
-    background: var(--purple-strong);
-    color: var(--purple);
-}
-
-.badge-sync {
-    background: var(--accent-muted);
-    color: var(--accent);
-}
 
 .status-2xx { color: var(--green); }
 .status-4xx { color: var(--orange); }

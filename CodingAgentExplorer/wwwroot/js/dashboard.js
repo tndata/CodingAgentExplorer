@@ -82,9 +82,6 @@ function renderTable() {
             <td>${esc(req.method)}</td>
             <td title="${esc(req.path)}">${esc(truncate(req.path, 40))}</td>
             <td>${esc(req.model || "-")}</td>
-            <td>${req.isStreaming
-                ? '<span class="badge badge-stream">SSE</span>'
-                : '<span class="badge badge-sync">Sync</span>'}</td>
             <td class="${statusClass(req.statusCode)}">${req.statusCode || "-"}</td>
             <td>${formatTokens(req.inputTokens)}/${formatTokens(req.outputTokens)}</td>
             <td>${formatTokens(req.cacheCreationInputTokens)}/${formatTokens(req.cacheReadInputTokens)}</td>

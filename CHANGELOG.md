@@ -21,6 +21,7 @@ Releases are source only: there are no binary downloads.
 
 - **HookAgent sample settings:** `showThinkingSummaries` is on, so sessions started with them show thinking summaries in the Conversation View.
 - **Conversation View:** clearer labels. The collapsed earlier messages are headed "Messages" instead of "Context", messages with the `system` role are labelled "System (added by the agent)", and a thinking block without text says "(Thinking text not included)".
+- **HTTP Inspector:** the Stream column is gone from the request list. The request details still show whether a request was streamed.
 
 ### Fixed
 
