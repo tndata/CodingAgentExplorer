@@ -8,8 +8,11 @@ Releases are source only: there are no binary downloads.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 
+- **Claude Desktop is now officially supported:** API requests in gateway mode with a Claude API key, hook events and MCP traffic. The setup is described in [Using the Coding Agent Explorer with Claude Desktop](https://nestenius.se/ai/using-coding-agent-explorer-with-claude-desktop/).
 - **Models page:** an overview of the current Anthropic models and their key parameters.
 - **Agent Timeline:** two sample prompts on the empty page, each with a Copy button, to show subagents in action in one go.
 - **Cost page:** where the tokens of one session went. The first panel shows the session totals (input split into cache read, cache write and uncached, output, thinking when the API reports it, cache hit rate) with a plain-words tooltip on every figure, and what caching saved as a percentage. "One request up close" is a diagram of one request through the API and its cache with the cache breakpoint. "Your prompts" lists the most expensive prompts, in prompt order, with their largest request. The fourth panel, "What did the cache save?", shows two bars per main-thread request (what was sent, split into cache read, cache write and uncached, and what you pay for), where each prompt starts, and where the cache was reset (model changed, compacted, or cause unknown). "You pay for" is the cost in tokens at the normal input price of the model, with the cache and output prices counted in. It is also shown under the request diagram, with how much cheaper or more expensive than without a cache, and per prompt next to what was sent. A repeated prompt with the same text counts as a new prompt when Claude Code sends the `x-claude-code-prompt-id` header (`CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`, set by the `EnableProxy` scripts).
@@ -55,5 +58,6 @@ The first versioned release. It covers everything built so far.
 - **Scripts** to point Claude Code at the proxy (`EnableProxy` and `DisableProxy` for cmd, PowerShell and Bash), to publish both projects (`publish.bat`, `publish.sh`), and to set up a demo folder on Windows (`SetupDemoFolder.bat`).
 - **Security measures:** the proxy listens on localhost only, credential headers are redacted in the captured data, the settings endpoints accept requests only from the dashboard, and captured data is kept in memory only.
 
-[Unreleased]: https://github.com/tndata/CodingAgentExplorer/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tndata/CodingAgentExplorer/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tndata/CodingAgentExplorer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tndata/CodingAgentExplorer/releases/tag/v0.1.0
