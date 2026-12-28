@@ -35,6 +35,7 @@ The blog posts walk through what the tool shows, with screenshots:
 - [Part 1: Introducing the Coding Agent Explorer (.NET)](https://nestenius.se/ai/introducing-the-coding-agent-explorer-net/)
 - [Part 2: Exploring Claude Code Hooks](https://nestenius.se/ai/exploring-claude-code-hooks-with-the-coding-agent-explorer-net/)
 - [Part 3: Visualizing Claude Code MCP Requests](https://nestenius.se/ai/visualizing-claude-code-mcp-requests-with-coding-agent-explorer/)
+- [Part 4: Using the Coding Agent Explorer with Claude Desktop](https://nestenius.se/ai/using-coding-agent-explorer-with-claude-desktop/)
 
 ## Dashboard
 
@@ -436,10 +437,10 @@ Coding Agent Explorer works with clients that use the Anthropic Messages API and
 | Client | What works |
 |---|---|
 | [Claude Code](https://code.claude.com/docs) CLI | Everything in this README |
-| Claude Desktop (Code tab) | API traffic, in gateway mode. Support is in beta. A blog post on how to configure it is coming soon. |
+| [Claude Desktop](https://claude.com/download) | API traffic from both Claude and Claude Code in gateway mode (needs a Claude API key), and hook events and MCP traffic from Claude Code. Setup: [Using the Coding Agent Explorer with Claude Desktop](https://nestenius.se/ai/using-coding-agent-explorer-with-claude-desktop/). |
 | GitHub Copilot Chat in Visual Studio 2026 | Chat, when you add an Anthropic model provider that points to this tool, with your own API key. Support is in beta. A blog post is coming soon. |
 
-This README covers the Claude Code CLI. Models hosted by GitHub do not pass through the proxy. Agents that use other APIs, such as the OpenAI API, are not supported.
+The setup steps in this README are for the Claude Code CLI. Models hosted by GitHub do not pass through the proxy. Agents that use other APIs, such as the OpenAI API, are not supported.
 
 ## License
 
