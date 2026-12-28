@@ -1271,6 +1271,8 @@ const HOOK_CONTEXT_FIELDS = new Map([
     ["userpromptexpansion", ["command", "command_name"]],
     ["taskcreated",         ["task",    "task_subject"]],
     ["stopfailure",         ["error",   "error"]],
+    ["interrupt",           ["reason", "reason"]],
+    ["preskillshellcommand", ["skill",  "command_name"]],
     ["instructionsloaded",  ["file",    "file_path"]],
     ["cwdchanged",          ["to",      "new_cwd"]],
     ["directoryadded",      ["dir",     "directory"]],

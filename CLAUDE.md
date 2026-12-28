@@ -107,7 +107,7 @@ The destination URL is checked like the API upstream (`ApiUpstreamConfig.TryNorm
 - `wwwroot/css/token-lab.css` - Token lab styles, loaded after `models.css` (the setup steps reuse its empty-state styles), larger text than the other pages, light and dark theme through `theme.css`
 - `wwwroot/mcp/` - MCP Observer page
 - `wwwroot/settings/` - Settings page (API upstream, `GET`/`POST /api/settings/api-upstream`)
-- `HookAgent/` - Single-file CLI tool used as a Claude Code hook command
+- `HookAgent/` - Single-file CLI tool used as a Claude Code hook command. Claude Code waits for it, so it must be fast and never throw: on Windows, which is slow to refuse a connection, it exits at once when nothing listens on port 5000 (`PortCheck`; not on other systems, where the check could miss a dashboard on the host of WSL or a container), and the call to the dashboard has a 900 ms timeout
 - `publish.bat` - Publishes both projects to `Published/` (Windows, win-x64 HookAgent)
 - `publish.sh` - Publishes both projects to `Published/` (detects current platform for HookAgent)
 

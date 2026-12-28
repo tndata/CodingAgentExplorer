@@ -333,11 +333,12 @@ echo '{"hook_event_name":"UserPromptSubmit","session_id":"test"}' | HookAgent/Ho
 
 ### Good to know
 
-- **Events:** the sample settings register 31 of the 33 hook events, as of Claude Code 2.1.318. `WorktreeCreate` and `WorktreeRemove` are left out, because a hook for them replaces git's own worktree handling. If your version does not know an event, remove its entry.
-- **Order:** Claude Code waits for HookAgent on each event, so the order is exact. Only `MessageDisplay` runs in the background. Set `"async": true` on an entry if you do not need the exact order.
+- **Events:** the sample settings register 33 of the 35 hook events, as of Claude Code 2.1.358. `WorktreeCreate` and `WorktreeRemove` are left out, because a hook for them replaces git's own worktree handling. If Claude Code warns about an unknown hook event at start, update it or remove that entry (`Interrupt` needs 2.1.335, `PreSkillShellCommand` 2.1.332).
+- **Order:** Claude Code waits for HookAgent on almost every event, so the order is exact. The exceptions are `MessageDisplay`, which runs in the background, and `Interrupt`, where you can send the next prompt while the hook runs. Set `"async": true` on an entry if you do not need the exact order.
 - **Watched files:** `FileChanged` fires only for `.env` and `.envrc`. Change its matcher to watch other files.
 - **Paths:** keep `"args": []` in each entry. It starts HookAgent without a shell, so paths with spaces work. To share one copy between projects, use its full path in every `command`.
 - **Address:** HookAgent always sends to `http://localhost:5000`.
+- **Dashboard not running:** HookAgent exits at once and Claude Code carries on. You can start the dashboard at any time, and the next event shows up.
 
 ## Architecture
 

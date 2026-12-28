@@ -6,11 +6,15 @@ using HookAgent;
 // 1. Read all STDIN (Claude Code closes stdin after writing the hook payload)
 var stdinJson = await Console.In.ReadToEndAsync();
 
-// 2. Parse to extract envelope fields; invalid JSON is treated as an empty payload
+// 2. Exit at once when the dashboard is not running. Only on Windows, which can take seconds to refuse a connection;
+//    other systems refuse at once, and in WSL or a container the check could miss a dashboard on the host.
+if (OperatingSystem.IsWindows() && !PortCheck.IsListening(5000)) return;
+
+// 3. Parse to extract envelope fields; invalid JSON is treated as an empty payload
 JsonNode? root = null;
 try { root = JsonNode.Parse(stdinJson); } catch (JsonException) { /* invalid JSON: root stays null */ }
 
-// 3. Collect Claude Code environment variables
+// 4. Collect Claude Code environment variables
 var envVars = new Dictionary<string, string>();
 foreach (var key in new[] { "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_REMOTE",
                              "CLAUDE_ENV_FILE", "CLAUDE_PLUGIN_ROOT",
@@ -20,7 +24,7 @@ foreach (var key in new[] { "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_REMOTE",
     if (val is not null) envVars[key] = val;
 }
 
-// 4. Build payload matching HookEvent DTO (camelCase, matches ASP.NET Core defaults).
+// 5. Build payload matching HookEvent DTO (camelCase, matches ASP.NET Core defaults).
 //    The envelope fields are read safely: a field that is missing or not a string becomes null,
 //    and a payload that is not a JSON object gives an empty envelope. Nothing here may throw,
 //    because a crash would make the hook fail in Claude Code.
@@ -36,13 +40,13 @@ var payload = new
     environmentVariables = envVars,
 };
 
-// 5. POST to CodingAgentExplorer dashboard (not the proxy port)
+// 6. POST to CodingAgentExplorer dashboard (not the proxy port)
 int exitCode = 0;
 string stdout = "";
 string stderr = "";
 try
 {
-    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+    using var http = new HttpClient { Timeout = TimeSpan.FromMilliseconds(900) };   // for a dashboard that hangs
     var resp = await http.PostAsJsonAsync(
         "http://localhost:5000/api/hook-event", payload,
         HookJson.CamelCase);
@@ -57,10 +61,10 @@ try
 }
 catch
 {
-    // Server not running: silently succeed; never block Claude Code
+    // No reply in time, or an error: silently succeed; never block Claude Code
 }
 
-// 6. Relay stdout/stderr to Claude Code
+// 7. Relay stdout/stderr to Claude Code
 if (!string.IsNullOrEmpty(stdout)) await Console.Out.WriteLineAsync(stdout);
 if (!string.IsNullOrEmpty(stderr)) await Console.Error.WriteLineAsync(stderr);
 

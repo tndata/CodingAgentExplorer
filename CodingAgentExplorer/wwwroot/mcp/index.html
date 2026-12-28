@@ -387,12 +387,13 @@
 
     conn.on('McpHistory', items => {
         items.forEach(r => addOrUpdate(r, false));
-        requests.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+        requests.sort(byStartTime);
         renderTable();
     });
 
     conn.on('NewMcpRequest', r => {
         addOrUpdate(r, true);
+        requests.sort(byStartTime);
         renderTable();
         if (r.id === selectedId) renderDetail(requests.find(x => x.id === selectedId));
     });
@@ -409,6 +410,16 @@
     });
 
     await conn.start();
+
+    // Requests arrive when their response is finished, so a slow one comes after faster ones that started later.
+    // Compares the text, because Date drops everything below a millisecond. Without the "Z", UTC times
+    // with a different number of decimals (trailing zeros are not sent) still compare correctly.
+    function byStartTime(a, b) {
+        const x = a.timestamp.replace('Z', '');
+        const y = b.timestamp.replace('Z', '');
+        if (x === y) return 0;
+        return x < y ? -1 : 1;
+    }
 
     function addOrUpdate(r, scrollToBottom) {
         const idx = requests.findIndex(x => x.id === r.id);

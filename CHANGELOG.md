@@ -20,15 +20,20 @@ Releases are source only: there are no binary downloads.
 ### Changed
 
 - **HookAgent sample settings:** `showThinkingSummaries` is on, so sessions started with them show thinking summaries in the Conversation View.
+- **HookAgent sample settings:** two new hook events, `Interrupt` (a turn is interrupted, for example with Esc) and `PreSkillShellCommand` (a skill runs a shell command while it loads). The samples now register 33 of the 35 hook events. Claude Code older than 2.1.335 shows a warning at start for events it does not know.
+- **Conversation View:** `Interrupt` cards show the reason, and `PreSkillShellCommand` cards show the skill.
 - **Conversation View:** clearer labels. The collapsed earlier messages are headed "Messages" instead of "Context", messages with the `system` role are labelled "System (added by the agent)", and a thinking block without text says that the text is not included, with a hint to set `showThinkingSummaries` in Claude Code.
 - **HTTP Inspector:** the Stream column is gone from the request list. The request details still show whether a request was streamed.
 
 ### Fixed
 
 - **HookAgent sample settings:** the hooks failed with "No such file or directory" when the agent changed folder, because the command path was relative. The path now starts with `${CLAUDE_PROJECT_DIR}`. Copy the sample file again to get the fix.
+- **HookAgent sample settings:** the setup steps in the file gave a start command that fails in the repo root. It is now `dotnet run --project CodingAgentExplorer`, and the step says where to run it.
+- **HookAgent:** when the dashboard was not running, every hook event could delay Claude Code by several seconds on Windows. HookAgent now exits at once when the dashboard is not running, and waits less than a second for a dashboard that does not reply. Publish again and copy the new HookAgent to your folders to get the fix.
 - **Cost page:** Claude Opus 5.6 and Claude Sonnet 5.6 were missing from the price table, so what caching saved and "You pay for" could not be computed for them.
 - **Conversation View:** the legend behind the info icon on each request now explains "Context" and "New In", as shown in the bar, instead of "In".
 - **Start page:** the footer no longer covers the last cards.
+- **MCP Observer:** the requests are listed in the order they started. A slow request was listed after faster ones that started later, until the page was reloaded.
 
 ## [0.1.0] - 2026-12-18
 

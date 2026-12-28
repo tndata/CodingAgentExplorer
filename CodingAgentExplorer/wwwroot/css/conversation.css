@@ -839,6 +839,7 @@ main {
 
 .hook-badge-stop,
 .hook-badge-stopfailure,
+.hook-badge-interrupt,
 .hook-badge-permissiondenied {
     background: var(--red-subtle);
     color: var(--red);
